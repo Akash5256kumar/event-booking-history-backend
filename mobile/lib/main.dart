@@ -1,122 +1,404 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-void main() {
-  runApp(const MyApp());
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'core/constants/app_config.dart';
+import 'core/constants/app_info.dart';
+import 'core/network/booking_api.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_controller.dart';
+import 'core/storage/preferences_store.dart';
+import 'core/push/push_registration.dart';
+import 'features/authentication/authentication_bloc.dart';
+import 'features/authentication/authentication_page.dart';
+import 'features/bookings/booking_bloc.dart';
+import 'features/bookings/booking_details_page.dart';
+import 'features/bookings/bookings_page.dart';
+import 'features/calendar/calendar_page.dart';
+import 'features/calendar/calendars_page.dart';
+import 'features/connected_accounts/connected_accounts_bloc.dart';
+import 'features/connected_accounts/connected_accounts_page.dart';
+import 'features/dashboard/dashboard_page.dart';
+import 'features/documents/documents_page.dart';
+import 'features/event_discovery/events_page.dart';
+import 'features/notifications/notifications_page.dart';
+import 'features/notifications/reminders_page.dart';
+import 'features/profile/profile_page.dart';
+import 'l10n/gen/app_localizations.dart';
+import 'shared/hub_widgets.dart';
+import 'shared/remote_bloc.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final preferences = PreferencesStore(await SharedPreferences.getInstance());
+  await AppInfo.load();
+  runApp(
+    BookingHub(api: BookingApi(), theme: ThemeModeController(preferences)),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class BookingHub extends StatefulWidget {
+  const BookingHub({required this.api, this.theme, super.key});
+  final BookingApi api;
+  final ThemeModeController? theme;
 
-  // This widget is the root of your application.
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+  State<BookingHub> createState() => _BookingHubState();
+}
+
+class _BookingHubState extends State<BookingHub> {
+  late final _auth = AuthenticationBloc(widget.api)..add(RestoreSession());
+  final _refresh = _RouterRefresh();
+  late final StreamSubscription<AuthenticationState> _authChanges;
+  late final GoRouter _router;
+  late final PushRegistration _push;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  int? _pushUser;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = widget.api;
+    _push = PushRegistration(
+      api,
+      (route) {
+        final path = notificationPath(route);
+        if (path != null && _auth.state.user != null && mounted) {
+          unawaited(_router.push<void>(path));
+        }
+      },
+      (message) => _messenger.currentState?.showSnackBar(
+        SnackBar(content: Text(message)),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    );
+    _authChanges = _auth.stream.listen((state) {
+      _refresh.update();
+      final user = state.user?['id'] as int?;
+      if (user == _pushUser) return;
+      _pushUser = user;
+      if (user == null) {
+        _push.stop();
+      } else {
+        unawaited(_push.start());
+      }
+    });
+    _router = GoRouter(
+      initialLocation: '/home',
+      refreshListenable: _refresh,
+      redirect: (_, route) {
+        final path = route.uri.path;
+        final auth = _auth.state;
+        if (auth.user == null) {
+          if (auth.loading && path != '/login') {
+            return path == '/splash' ? null : '/splash';
+          }
+          return path == '/login' ? null : '/login';
+        }
+        if (route.uri.host == 'oauth-complete' || path == '/oauth-complete') {
+          return Uri(
+            path: route.uri.queryParameters['provider'] == 'google_calendar'
+                ? '/calendars'
+                : '/accounts',
+            queryParameters: {
+              'status': route.uri.queryParameters['status'] ?? 'error',
+            },
+          ).toString();
+        }
+        if (auth.user?['onboarding_completed'] == false &&
+            ['/home', '/login', '/splash'].contains(path)) {
+          return '/onboarding';
+        }
+        if (['/login', '/splash'].contains(path)) return '/home';
+        return null;
+      },
+      routes: [
+        GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
+        GoRoute(path: '/login', builder: (_, _) => const AuthenticationPage()),
+        GoRoute(
+          path: '/onboarding',
+          builder: (_, _) => BlocProvider(
+            create: (_) => OnboardingBloc(api),
+            child: const OnboardingPage(),
+          ),
+        ),
+        GoRoute(path: '/oauth-complete', builder: (_, _) => const _Splash()),
+        ShellRoute(
+          builder: (_, state, child) =>
+              _Navigation(path: state.uri.path, child: child),
+          routes: [
+            GoRoute(
+              path: '/home',
+              builder: (_, _) => BlocProvider(
+                create: (_) => DashboardBloc(api)..add(const LoadRemote()),
+                child: const DashboardPage(),
+              ),
+            ),
+            GoRoute(
+              path: '/bookings',
+              builder: (_, _) => BlocProvider(
+                create: (_) =>
+                    BookingBloc(api)
+                      ..add(const LoadRemote(query: {'timeline': 'upcoming'})),
+                child: const BookingsPage(),
+              ),
+            ),
+            GoRoute(path: '/events', builder: (_, _) => const EventsPage()),
+            GoRoute(path: '/calendar', builder: (_, _) => const CalendarPage()),
+          ],
+        ),
+        GoRoute(
+          path: '/bookings/:id',
+          builder: (_, state) {
+            final id = int.tryParse(state.pathParameters['id']!);
+            if (id == null) return const _Missing();
+            return BlocProvider(
+              create: (_) =>
+                  BookingDetailsBloc(api, id)..add(const LoadRemote()),
+              child: const BookingDetailsPage(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '/events/:id',
+          builder: (_, state) {
+            final id = int.tryParse(state.pathParameters['id']!);
+            if (id == null) return const _Missing();
+            return BlocProvider(
+              create: (_) => EventDetailsBloc(api, id)..add(const LoadRemote()),
+              child: const EventDetailsPage(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '/accounts',
+          builder: (_, state) => MultiBlocProvider(
+            providers: [
+              BlocProvider(
+                create: (_) =>
+                    ConnectedAccountsBloc(api)..add(const LoadRemote()),
+              ),
+              BlocProvider(create: (_) => AccountSyncBloc(api)),
+            ],
+            child: ConnectedAccountsPage(
+              callback: state.uri.queryParameters['status'],
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/calendars',
+          builder: (_, state) => BlocProvider(
+            create: (_) => CalendarsBloc(api)..add(const LoadRemote()),
+            child: CalendarsPage(callback: state.uri.queryParameters['status']),
+          ),
+        ),
+        GoRoute(
+          path: '/documents',
+          builder: (_, state) => BlocProvider(
+            create: (_) => DocumentBloc(
+              api,
+              bookingId: int.tryParse(
+                state.uri.queryParameters['booking_id'] ?? '',
+              ),
+            )..add(const LoadRemote()),
+            child: const DocumentsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/notifications',
+          builder: (_, _) => BlocProvider(
+            create: (_) => NotificationBloc(api)..add(const LoadRemote()),
+            child: const NotificationsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/reminders',
+          builder: (_, _) => BlocProvider(
+            create: (_) => ReminderBloc(api)..add(const LoadRemote()),
+            child: const RemindersPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (_, _) => BlocProvider(
+            create: (_) => ProfileBloc(api),
+            child: const ProfilePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/settings',
+          builder: (_, _) => BlocProvider(
+            create: (_) => SettingsBloc(api)..add(const LoadRemote()),
+            child: PreferencesPage(theme: widget.theme),
+          ),
+        ),
+      ],
+      errorBuilder: (_, _) => const _Missing(),
     );
   }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  void dispose() {
+    unawaited(_authChanges.cancel());
+    _push.stop();
+    _router.dispose();
+    _refresh.dispose();
+    unawaited(_auth.close());
+    super.dispose();
   }
 
   @override
+  Widget build(BuildContext context) => RepositoryProvider.value(
+    value: widget.api,
+    child: BlocProvider.value(
+      value: _auth,
+      child: BlocProvider(
+        create: (_) => ReminderBloc(widget.api),
+        child: ListenableBuilder(
+          listenable: widget.theme ?? _refresh,
+          builder: (_, _) => MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            scaffoldMessengerKey: _messenger,
+            title: AppConfig.appName,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: widget.theme?.value ?? ThemeMode.system,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: _router,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Navigation extends StatelessWidget {
+  const _Navigation({required this.path, required this.child});
+
+  static const paths = ['/home', '/bookings', '/events', '/calendar'];
+  static const titles = [
+    'Booking Hub',
+    'My bookings',
+    'Discover events',
+    'Calendar',
+  ];
+  final String path;
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final selected = paths.indexOf(path);
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        title: selected == 0
+            ? Row(
+                children: [
+                  const BrandMark(size: 34),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      AppConfig.appName,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              )
+            : Text(titles[selected]),
+        actions: [
+          if (selected == 3)
+            IconButton(
+              onPressed: () => context.push('/calendars'),
+              icon: const Icon(Icons.link),
+              tooltip: 'Connected calendars',
+            ),
+          IconButton(
+            onPressed: () => context.push('/notifications'),
+            icon: const Icon(Icons.notifications_none),
+            tooltip: 'Notifications',
+          ),
+          IconButton(
+            onPressed: () => context.push('/profile'),
+            icon: const Icon(Icons.account_circle_outlined),
+            tooltip: 'Profile',
+          ),
+        ],
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      body: SafeArea(child: child),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: (index) => context.go(paths[index]),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.confirmation_number_outlined),
+              selectedIcon: Icon(Icons.confirmation_number_rounded),
+              label: 'Bookings',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore_rounded),
+              label: 'Discover',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_today_rounded),
+              label: 'Calendar',
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
     );
   }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BrandMark(size: 68),
+          SizedBox(height: 20),
+          CircularProgressIndicator(),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Missing extends StatelessWidget {
+  const _Missing();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Page unavailable')),
+    body: Center(
+      child: TextButton(
+        onPressed: () => context.go('/home'),
+        child: const Text('Go home'),
+      ),
+    ),
+  );
+}
+
+class _RouterRefresh extends ChangeNotifier {
+  void update() => notifyListeners();
 }

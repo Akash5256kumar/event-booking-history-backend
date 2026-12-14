@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\WebhooksController;
 use Illuminate\Support\Facades\Route;
 
-// Module routes: webhooks (see docs/CONTRACTS.md §4).
+Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function (): void {
+    Route::post('gmail', [WebhooksController::class, 'gmail']);
+    Route::post('outlook', [WebhooksController::class, 'outlook']);
+    Route::post('outlook/lifecycle', [WebhooksController::class, 'outlook']);
+});

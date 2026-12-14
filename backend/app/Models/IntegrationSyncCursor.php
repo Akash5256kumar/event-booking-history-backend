@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class IntegrationSyncCursor extends Model
 {
     protected $guarded = ['id'];
+
     public const GMAIL_HISTORY_ID = 'gmail_history_id';
 
     public const GRAPH_DELTA_LINK = 'graph_delta_link';

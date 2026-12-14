@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CalendarEvent extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['start_datetime' => 'datetime', 'end_datetime' => 'datetime', 'all_day' => 'boolean'];

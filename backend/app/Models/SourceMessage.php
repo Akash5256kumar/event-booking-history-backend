@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class SourceMessage extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['subject' => 'encrypted', 'received_at' => 'datetime', 'processed_at' => 'datetime'];

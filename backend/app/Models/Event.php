@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EventStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,10 +14,11 @@ class Event extends Model
     use HasFactory, SoftDeletes;
 
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [
-            'event_status' => \App\Enums\EventStatus::class,
+            'event_status' => EventStatus::class,
             'start_datetime' => 'datetime',
             'end_datetime' => 'datetime',
             'first_discovered_at' => 'datetime',

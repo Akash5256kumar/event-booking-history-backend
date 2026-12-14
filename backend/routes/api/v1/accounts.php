@@ -1,5 +1,20 @@
 <?php
 
+use App\Http\Controllers\ConnectedAccountsController as Accounts;
 use Illuminate\Support\Facades\Route;
 
-// Module routes: accounts (see docs/CONTRACTS.md §4).
+Route::get('oauth/google/callback', [Accounts::class, 'callback'])->middleware('throttle:webhooks')->name('v1.oauth.google.callback');
+Route::get('oauth/microsoft/callback', [Accounts::class, 'callback'])->middleware('throttle:webhooks')->name('v1.oauth.microsoft.callback');
+
+Route::prefix('connected-accounts')->middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+    Route::get('/', [Accounts::class, 'index']);
+    Route::post('{provider}/connect', [Accounts::class, 'connect'])->whereIn('provider', ['gmail', 'outlook'])->middleware('throttle:sync');
+    Route::whereNumber('id')->group(function (): void {
+        Route::get('{id}', [Accounts::class, 'show']);
+        Route::post('{id}/sync', [Accounts::class, 'sync'])->middleware('throttle:sync');
+        Route::post('{id}/pause', [Accounts::class, 'pause']);
+        Route::post('{id}/resume', [Accounts::class, 'resume']);
+        Route::post('{id}/reconnect', [Accounts::class, 'reconnect'])->middleware('throttle:sync');
+        Route::delete('{id}', [Accounts::class, 'disconnect']);
+    });
+});

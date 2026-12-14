@@ -11,6 +11,7 @@ class UserNotification extends Model
     protected $table = 'notifications';
 
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['data' => 'array', 'read_at' => 'datetime'];

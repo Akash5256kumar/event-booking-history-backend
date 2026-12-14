@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class WebhookReceipt extends Model
 {
     protected $guarded = ['id'];
+
     public $timestamps = false;
 
     protected function casts(): array
@@ -21,7 +23,7 @@ class WebhookReceipt extends Model
             static::query()->create(['provider' => $provider, 'receipt_key' => $key, 'received_at' => now()]);
 
             return true;
-        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             return false;
         }
     }

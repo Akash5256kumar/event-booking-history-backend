@@ -26,11 +26,13 @@ interface EmailProviderInterface
     public function refreshToken(ConnectedAccount $account): array;
 
     /**
-     * Changes since the stored cursor; advances the cursor.
+     * Changes since the stored cursor. The caller advances the cursor after enqueueing messages.
      *
      * @return array{message_ids: list<string>, cursor: string|null, cursor_reset: bool}
      */
     public function fetchChanges(ConnectedAccount $account): array;
+
+    public function commitCursor(ConnectedAccount $account, string $cursor): void;
 
     public function fetchMessage(ConnectedAccount $account, string $messageId): NormalizedMessage;
 

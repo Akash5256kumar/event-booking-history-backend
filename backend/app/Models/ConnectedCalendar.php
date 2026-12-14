@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ConnectedCalendar extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['is_primary' => 'boolean', 'sync_enabled' => 'boolean', 'last_synced_at' => 'datetime'];

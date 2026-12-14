@@ -2,7 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\BookingCategory;
+use App\Enums\BookingStatus;
+use App\Enums\BookingTimeline;
+use App\Enums\PaymentStatus;
+use App\Services\Bookings\BookingLifecycle;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,12 +21,13 @@ class Booking extends Model
     use HasFactory, SoftDeletes;
 
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [
-            'category' => \App\Enums\BookingCategory::class,
-            'booking_status' => \App\Enums\BookingStatus::class,
-            'payment_status' => \App\Enums\PaymentStatus::class,
+            'category' => BookingCategory::class,
+            'booking_status' => BookingStatus::class,
+            'payment_status' => PaymentStatus::class,
             'booking_date' => 'date',
             'start_datetime' => 'datetime',
             'end_datetime' => 'datetime',
@@ -55,6 +63,26 @@ class Booking extends Model
     public function eventLinks(): HasMany
     {
         return $this->hasMany(EventBooking::class);
+    }
+
+    /** Reminders live in user_reminders (remindable_type = 'booking'); read-only here. */
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(UserReminder::class, 'remindable_id')->where('remindable_type', 'booking')->orderBy('remind_at');
+    }
+
+    /** Server-computed timeline (docs/CONTRACTS.md §2), see BookingLifecycle. */
+    protected function timeline(): Attribute
+    {
+        return Attribute::get(fn () => app(BookingLifecycle::class)->timelineFor($this));
+    }
+
+    /** SQL timeline filter; same rules as BookingLifecycle::timeline(). */
+    public function scopeTimeline(Builder $query, BookingTimeline|string $timeline, ?CarbonInterface $now = null): Builder
+    {
+        $timeline = $timeline instanceof BookingTimeline ? $timeline : BookingTimeline::from($timeline);
+
+        return app(BookingLifecycle::class)->applyTimelineScope($query, $timeline, $now);
     }
 
     /** Owner scope — every user-facing query must go through this. */

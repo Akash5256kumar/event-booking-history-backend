@@ -1,0 +1,287 @@
+{
+  "@@locale": "en",
+  "coreOk": "OK",
+  "coreCancel": "Cancel",
+  "coreConfirm": "Confirm",
+  "coreClose": "Close",
+  "coreBack": "Back",
+  "coreNext": "Next",
+  "coreSkip": "Skip",
+  "coreDone": "Done",
+  "coreSave": "Save",
+  "coreContinue": "Continue",
+  "coreRetry": "Try again",
+  "coreRefresh": "Refresh",
+  "coreSeeAll": "See all",
+  "coreClear": "Clear",
+  "coreApply": "Apply",
+  "coreReset": "Reset",
+  "coreDelete": "Delete",
+  "coreEdit": "Edit",
+  "coreCopy": "Copy",
+  "coreCopied": "Copied to clipboard",
+  "coreOpenLink": "Open link",
+  "coreLoading": "Loading…",
+  "coreNotAvailable": "Not available",
+  "coreSearchHint": "Search",
+  "coreShowPassword": "Show password",
+  "coreHidePassword": "Hide password",
+  "coreStubMessage": "This screen is being built.",
+  "coreStepOf": "Step {step} of {total} · {label}",
+  "@coreStepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "coreNavHome": "Home",
+  "coreNavBookings": "Bookings",
+  "coreNavDiscover": "Discover",
+  "coreNavCalendar": "Calendar",
+  "coreNavProfile": "Profile",
+  "coreOfflineTitle": "You're offline",
+  "coreOfflineUpdatedAt": "You're offline · updated {time}",
+  "@coreOfflineUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreUpdatedAt": "Updated {time}",
+  "@coreUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreErrorTitle": "Something went wrong",
+  "coreErrorGeneric": "Something went wrong. Please try again.",
+  "coreErrorNetwork": "No internet connection. Check your connection and try again.",
+  "coreErrorServer": "Our server ran into a problem. Please try again shortly.",
+  "coreErrorUpstream": "A connected service is not responding. Please try again later.",
+  "coreErrorUnauthorized": "Your session has expired. Please sign in again.",
+  "coreErrorInvalidCredentials": "Incorrect email or password.",
+  "coreErrorForbidden": "You don't have access to this.",
+  "coreErrorEmailNotVerified": "Please verify your email address to continue.",
+  "coreErrorNotFound": "We couldn't find that. It may have been removed.",
+  "coreErrorConflict": "This conflicts with existing data.",
+  "coreErrorCodeExpired": "This code has expired. Request a new one.",
+  "coreErrorInvalidCode": "That code is not correct.",
+  "coreErrorIntegrationNotConfigured": "This integration is not available yet.",
+  "coreErrorUnsupportedFile": "This file type or size is not supported.",
+  "coreErrorRateLimited": "Too many attempts. Please wait a moment and try again.",
+  "coreErrorCache": "Couldn't read saved data on this device.",
+  "coreValidationRequired": "This field is required",
+  "coreValidationEmail": "Enter a valid email address",
+  "coreValidationPasswordLength": "Use at least {min} characters",
+  "@coreValidationPasswordLength": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "coreValidationPasswordMismatch": "Passwords don't match",
+  "coreValidationOtp": "Enter the {length}-digit code",
+  "@coreValidationOtp": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "coreValidationMaxLength": "Use at most {max} characters",
+  "@coreValidationMaxLength": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "coreSplashLoading": "Getting things ready…",
+  "coreSessionExpired": "Your session has expired. Please sign in again.",
+  "coreLinkOpenFailed": "Couldn't open the link.",
+  "coreNotificationChannelName": "Booking updates",
+  "coreNotificationChannelDescription": "New bookings, changes, reminders and account alerts",
+  "coreConfirmDiscardTitle": "Discard changes?",
+  "coreConfirmDiscardMessage": "Your progress on this screen will be lost.",
+  "coreConfirmDiscardAction": "Discard",
+  "corePriceNotAvailable": "Price not available",
+  "coreBookingCategory": "{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} other{Other}}",
+  "coreBookingSubcategory": "{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} other{Other}}",
+  "coreBookingStatus": "{value, select, detected{Detected} pending_verification{Needs verification} confirmed{Confirmed} active{Active} completed{Completed} cancelled{Cancelled} modified{Modified} refunded{Refunded} partially_refunded{Partially refunded} failed{Failed} other{Unknown}}",
+  "corePaymentStatus": "{value, select, paid{Paid} pending{Payment pending} refunded{Refunded} partially_refunded{Partially refunded} failed{Payment failed} other{Payment unknown}}",
+  "coreBookingTimeline": "{value, select, upcoming{Upcoming} live{Live} past{Past} cancelled{Cancelled} other{Unscheduled}}",
+  "coreAccountProvider": "{value, select, gmail{Gmail} outlook{Outlook} other{Email}}",
+  "coreAccountStatus": "{value, select, active{Active} paused{Paused} reauth_required{Reconnect needed} error{Error} disconnected{Disconnected} other{Unknown}}",
+  "coreSyncStatus": "{value, select, running{Syncing} success{Synced} failed{Sync failed} other{Not synced}}",
+  "coreSourceType": "{value, select, gmail{Gmail} outlook{Outlook} document{Uploaded document} other{Added manually}}",
+  "coreDocumentStatus": "{value, select, uploaded{Uploaded} processing{Processing} processed{Processed} needs_review{Needs review} failed{Failed} other{Unknown}}",
+  "coreDocumentType": "{value, select, ticket{Ticket} itinerary{Itinerary} hotel_voucher{Hotel voucher} invoice{Invoice} screenshot{Screenshot} other{Other}}",
+  "coreEventStatus": "{value, select, scheduled{Scheduled} postponed{Postponed} rescheduled{Rescheduled} cancelled{Cancelled} completed{Completed} other{Unknown}}",
+  "coreEventSource": "{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} other{Added by organiser}}",
+  "coreEventCategory": "{value, select, concerts{Concerts} music{Music} sports{Sports} business{Business} technology{Technology} education{Education} conferences{Conferences} workshops{Workshops} exhibitions{Exhibitions} entertainment{Entertainment} lifestyle{Lifestyle} food{Food} other{Other}}",
+  "coreInterest": "{value, select, travel{Travel} entertainment{Entertainment} sports{Sports} music{Music} business{Business} technology{Technology} education{Education} workshops{Workshops} conferences{Conferences} food_lifestyle{Food & lifestyle} other{Other}}",
+  "coreUsageType": "{value, select, personal{Personal} professional{Professional} both{Both} other{Not set}}",
+  "coreNotificationType": "{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} other{Notification}}",
+  "coreCalendarItemKind": "{value, select, booking{Booking} event{Public event} calendar_entry{Calendar entry} other{Item}}",
+  "coreReminderOffset": "{minutes, plural, =0{At start time} =1{1 minute before} other{{minutes} minutes before}}",
+  "@coreReminderOffset": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "coreReminderOffsetHours": "{hours, plural, =1{1 hour before} other{{hours} hours before}}",
+  "@coreReminderOffsetHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "coreReminderOffsetDays": "{days, plural, =1{1 day before} other{{days} days before}}",
+  "@coreReminderOffsetDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@coreBookingCategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreBookingSubcategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreBookingStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@corePaymentStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreBookingTimeline": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreAccountProvider": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreAccountStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreSyncStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreSourceType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreDocumentStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreDocumentType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreEventStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreEventSource": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreEventCategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreInterest": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreUsageType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreNotificationType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@coreCalendarItemKind": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
+}

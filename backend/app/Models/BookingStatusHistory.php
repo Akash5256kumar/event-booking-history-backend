@@ -10,6 +10,7 @@ class BookingStatusHistory extends Model
     protected $table = 'booking_status_history';
 
     protected $guarded = ['id'];
+
     public const UPDATED_AT = null;
 
     protected function casts(): array

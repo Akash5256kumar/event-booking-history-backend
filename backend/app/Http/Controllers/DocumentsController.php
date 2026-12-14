@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
+use App\Http\Resources\DocumentResource;
+use App\Jobs\Processing\ProcessSourceRecord;
+use App\Models\BookingDocument;
+use App\Support\ApiException;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+class DocumentsController extends Controller
+{
+    public function upload(Request $request): JsonResponse
+    {
+        $uploads = Validator::make($request->all(), [
+            'file' => ['required', 'file', 'mimes:'.implode(',', config('booking.documents.mimes')), 'max:'.config('booking.documents.max_kb')],
+        ]);
+        if ($uploads->fails()) {
+            throw new ApiException('UNSUPPORTED_FILE', 'Upload a supported PDF or image up to 10 MB.', 422, $uploads->errors()->toArray());
+        }
+        $data = $request->validate([
+            'booking_id' => 'nullable|integer',
+            'document_type' => ['sometimes', 'required', Rule::enum(DocumentType::class)],
+        ]);
+        $user = $request->user();
+        $booking = isset($data['booking_id']) ? $user->bookings()->findOrFail($data['booking_id']) : null;
+        $file = $request->file('file');
+        $disk = config('booking.documents.disk');
+        $path = $file->store('users/'.$user->id, ['disk' => $disk, 'visibility' => 'private']);
+        if ($path === false) {
+            throw new ApiException('STORAGE_UNAVAILABLE', 'Could not store this document.', 503);
+        }
+
+        try {
+            [$document, $sourceId] = DB::transaction(function () use ($user, $file, $data, $booking, $disk, $path): array {
+                $document = $user->documents()->create([
+                    'booking_id' => $booking?->id, 'disk' => $disk, 'path' => $path,
+                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255), 'mime_type' => $file->getMimeType(),
+                    'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()),
+                    'document_type' => $data['document_type'] ?? DocumentType::Other,
+                    'processing_status' => DocumentStatus::Uploaded,
+                ]);
+                $source = $document->sourceRecords()->create([
+                    'user_id' => $user->id, 'source_type' => 'document', 'source_timestamp' => now(), 'status' => 'pending',
+                ]);
+
+                return [$document, $source->id];
+            });
+        } catch (\Throwable $error) {
+            Storage::disk($disk)->delete($path);
+            throw $error;
+        }
+
+        ProcessSourceRecord::dispatch($sourceId);
+
+        return ApiResponse::created(new DocumentResource($document->refresh()));
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate(['booking_id' => 'sometimes|integer', 'page' => 'sometimes|integer|min:1']);
+        $query = $request->user()->documents()->latest('id');
+        if (isset($data['booking_id'])) {
+            $request->user()->bookings()->findOrFail($data['booking_id']);
+            $query->where('booking_id', $data['booking_id']);
+        }
+
+        return ApiResponse::paginated($query->paginate(20), DocumentResource::class);
+    }
+
+    public function show(Request $request, int $id): JsonResponse
+    {
+        return ApiResponse::success(new DocumentResource($request->user()->documents()->findOrFail($id)));
+    }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        DB::transaction(function () use ($request, $id): void {
+            /** @var BookingDocument $document */
+            $document = $request->user()->documents()->lockForUpdate()->findOrFail($id);
+            if (! Storage::disk($document->disk)->delete($document->path)) {
+                throw new ApiException('STORAGE_UNAVAILABLE', 'Could not remove this document.', 503);
+            }
+            $document->sourceRecords()->delete();
+            $document->delete();
+        });
+
+        return ApiResponse::success();
+    }
+}

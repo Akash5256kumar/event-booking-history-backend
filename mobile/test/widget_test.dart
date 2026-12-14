@@ -1,30 +1,76 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:booking_hub/core/network/booking_api.dart';
+import 'package:booking_hub/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:booking_hub/main.dart';
+class _SignedOutApi extends BookingApi {
+  @override
+  Future<Json?> restore() async => null;
+}
+
+class _BookingsApi extends BookingApi {
+  @override
+  Future<Json?> restore() async => {
+    'id': 1,
+    'name': 'Asha Rao',
+    'onboarding_completed': true,
+  };
+
+  static const booking = {
+    'id': 42,
+    'title': 'Delhi to Mumbai',
+    'subcategory': 'flight',
+    'booking_status': 'confirmed',
+    'payment_status': 'paid',
+    'booking_reference': 'FLOW42',
+    'provider': 'Sandbox Airlines',
+    'timeline': 'upcoming',
+    'start_datetime': '2027-01-10T13:00:00Z',
+  };
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async => switch (path) {
+    '/bookings/summary' => {
+      'data': {'total': 1, 'upcoming': 1, 'active': 0, 'past': 0},
+    },
+    '/bookings' => {
+      'data': [booking],
+      'meta': {'last_page': 1},
+    },
+    '/bookings/42' => {'data': booking},
+    '/events/upcoming' || '/connected-accounts' => {'data': []},
+    _ => throw StateError('Unexpected request: $path'),
+  };
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('opens sign-in and switches to registration', (tester) async {
+    await tester.pumpWidget(BookingHub(api: _SignedOutApi()));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to see your bookings'), findsOneWidget);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm password'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('opens an imported booking from the bookings tab', (
+    tester,
+  ) async {
+    await tester.pumpWidget(BookingHub(api: _BookingsApi()));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Asha Rao'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('Bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delhi to Mumbai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Booking details'), findsOneWidget);
+    expect(find.text('FLOW42'), findsOneWidget);
   });
 }

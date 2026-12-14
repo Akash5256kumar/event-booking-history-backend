@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class IntegrationSubscription extends Model
 {
     protected $guarded = ['id'];
+
     protected $hidden = ['client_state'];
 
     protected function casts(): array

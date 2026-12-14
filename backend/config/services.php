@@ -39,6 +39,7 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'calendar_redirect' => env('GOOGLE_CALENDAR_REDIRECT_URI'),
         'pubsub_topic' => env('GOOGLE_PUBSUB_TOPIC'),
         'pubsub_audience' => env('GOOGLE_PUBSUB_AUDIENCE'),
         'pubsub_service_account' => env('GOOGLE_PUBSUB_SERVICE_ACCOUNT'),

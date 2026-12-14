@@ -10,6 +10,7 @@ class ExtractedData extends Model
     protected $table = 'extracted_data';
 
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [

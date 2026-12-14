@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class IntegrationCredential extends Model
 {
     protected $guarded = ['id'];
+
     // Tokens are encrypted at rest with APP_KEY and never serialised.
     protected $hidden = ['access_token', 'refresh_token'];
 

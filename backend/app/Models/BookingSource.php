@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BookingSource extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['received_at' => 'datetime'];

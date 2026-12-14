@@ -1,0 +1,319 @@
+{
+  "@@locale": "en",
+  "accountsDetailTitle": "Account",
+  "accountsOauthCompleteTitle": "Connecting account",
+  "accountsTitle": "Connected accounts",
+  "authForgotPasswordTitle": "Forgot password",
+  "authLoginTitle": "Sign in",
+  "authRegisterTitle": "Create account",
+  "authResetPasswordTitle": "Reset password",
+  "authSplashTagline": "All your bookings. One place.",
+  "authVerifyEmailTitle": "Verify your email",
+  "bookingsDetailTitle": "Booking details",
+  "bookingsTitle": "My bookings",
+  "calendarConnectionsTitle": "Connected calendars",
+  "calendarTitle": "Calendar",
+  "coreAccountProvider": "{value, select, gmail{Gmail} outlook{Outlook} other{Email}}",
+  "@coreAccountProvider": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreAccountStatus": "{value, select, active{Active} paused{Paused} reauth_required{Reconnect needed} error{Error} disconnected{Disconnected} other{Unknown}}",
+  "@coreAccountStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreApply": "Apply",
+  "coreBack": "Back",
+  "coreBookingCategory": "{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} other{Other}}",
+  "@coreBookingCategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreBookingStatus": "{value, select, detected{Detected} pending_verification{Needs verification} confirmed{Confirmed} active{Active} completed{Completed} cancelled{Cancelled} modified{Modified} refunded{Refunded} partially_refunded{Partially refunded} failed{Failed} other{Unknown}}",
+  "@coreBookingStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreBookingSubcategory": "{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} other{Other}}",
+  "@coreBookingSubcategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreBookingTimeline": "{value, select, upcoming{Upcoming} live{Live} past{Past} cancelled{Cancelled} other{Unscheduled}}",
+  "@coreBookingTimeline": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreCalendarItemKind": "{value, select, booking{Booking} event{Public event} calendar_entry{Calendar entry} other{Item}}",
+  "@coreCalendarItemKind": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreCancel": "Cancel",
+  "coreClear": "Clear",
+  "coreClose": "Close",
+  "coreConfirm": "Confirm",
+  "coreConfirmDiscardAction": "Discard",
+  "coreConfirmDiscardMessage": "Your progress on this screen will be lost.",
+  "coreConfirmDiscardTitle": "Discard changes?",
+  "coreContinue": "Continue",
+  "coreCopied": "Copied to clipboard",
+  "coreCopy": "Copy",
+  "coreDelete": "Delete",
+  "coreDocumentStatus": "{value, select, uploaded{Uploaded} processing{Processing} processed{Processed} needs_review{Needs review} failed{Failed} other{Unknown}}",
+  "@coreDocumentStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreDocumentType": "{value, select, ticket{Ticket} itinerary{Itinerary} hotel_voucher{Hotel voucher} invoice{Invoice} screenshot{Screenshot} other{Other}}",
+  "@coreDocumentType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreDone": "Done",
+  "coreEdit": "Edit",
+  "coreErrorCache": "Couldn't read saved data on this device.",
+  "coreErrorCodeExpired": "This code has expired. Request a new one.",
+  "coreErrorConflict": "This conflicts with existing data.",
+  "coreErrorEmailNotVerified": "Please verify your email address to continue.",
+  "coreErrorForbidden": "You don't have access to this.",
+  "coreErrorGeneric": "Something went wrong. Please try again.",
+  "coreErrorIntegrationNotConfigured": "This integration is not available yet.",
+  "coreErrorInvalidCode": "That code is not correct.",
+  "coreErrorInvalidCredentials": "Incorrect email or password.",
+  "coreErrorNetwork": "No internet connection. Check your connection and try again.",
+  "coreErrorNotFound": "We couldn't find that. It may have been removed.",
+  "coreErrorRateLimited": "Too many attempts. Please wait a moment and try again.",
+  "coreErrorServer": "Our server ran into a problem. Please try again shortly.",
+  "coreErrorTitle": "Something went wrong",
+  "coreErrorUnauthorized": "Your session has expired. Please sign in again.",
+  "coreErrorUnsupportedFile": "This file type or size is not supported.",
+  "coreErrorUpstream": "A connected service is not responding. Please try again later.",
+  "coreEventCategory": "{value, select, concerts{Concerts} music{Music} sports{Sports} business{Business} technology{Technology} education{Education} conferences{Conferences} workshops{Workshops} exhibitions{Exhibitions} entertainment{Entertainment} lifestyle{Lifestyle} food{Food} other{Other}}",
+  "@coreEventCategory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreEventSource": "{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} other{Added by organiser}}",
+  "@coreEventSource": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreEventStatus": "{value, select, scheduled{Scheduled} postponed{Postponed} rescheduled{Rescheduled} cancelled{Cancelled} completed{Completed} other{Unknown}}",
+  "@coreEventStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreHidePassword": "Hide password",
+  "coreInterest": "{value, select, travel{Travel} entertainment{Entertainment} sports{Sports} music{Music} business{Business} technology{Technology} education{Education} workshops{Workshops} conferences{Conferences} food_lifestyle{Food & lifestyle} other{Other}}",
+  "@coreInterest": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreLinkOpenFailed": "Couldn't open the link.",
+  "coreLoading": "Loading…",
+  "coreNavBookings": "Bookings",
+  "coreNavCalendar": "Calendar",
+  "coreNavDiscover": "Discover",
+  "coreNavHome": "Home",
+  "coreNavProfile": "Profile",
+  "coreNext": "Next",
+  "coreNotAvailable": "Not available",
+  "coreNotificationChannelDescription": "New bookings, changes, reminders and account alerts",
+  "coreNotificationChannelName": "Booking updates",
+  "coreNotificationType": "{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} other{Notification}}",
+  "@coreNotificationType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreOfflineTitle": "You're offline",
+  "coreOfflineUpdatedAt": "You're offline · updated {time}",
+  "@coreOfflineUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreOk": "OK",
+  "coreOpenLink": "Open link",
+  "corePaymentStatus": "{value, select, paid{Paid} pending{Payment pending} refunded{Refunded} partially_refunded{Partially refunded} failed{Payment failed} other{Payment unknown}}",
+  "@corePaymentStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "corePriceNotAvailable": "Price not available",
+  "coreRefresh": "Refresh",
+  "coreReminderOffset": "{minutes, plural, =0{At start time} =1{1 minute before} other{{minutes} minutes before}}",
+  "@coreReminderOffset": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "coreReminderOffsetDays": "{days, plural, =1{1 day before} other{{days} days before}}",
+  "@coreReminderOffsetDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "coreReminderOffsetHours": "{hours, plural, =1{1 hour before} other{{hours} hours before}}",
+  "@coreReminderOffsetHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "coreReset": "Reset",
+  "coreRetry": "Try again",
+  "coreSave": "Save",
+  "coreSearchHint": "Search",
+  "coreSeeAll": "See all",
+  "coreSessionExpired": "Your session has expired. Please sign in again.",
+  "coreShowPassword": "Show password",
+  "coreSkip": "Skip",
+  "coreSourceType": "{value, select, gmail{Gmail} outlook{Outlook} document{Uploaded document} other{Added manually}}",
+  "@coreSourceType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreSplashLoading": "Getting things ready…",
+  "coreStepOf": "Step {step} of {total} · {label}",
+  "@coreStepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "coreStubMessage": "This screen is being built.",
+  "coreSyncStatus": "{value, select, running{Syncing} success{Synced} failed{Sync failed} other{Not synced}}",
+  "@coreSyncStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreUpdatedAt": "Updated {time}",
+  "@coreUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreUsageType": "{value, select, personal{Personal} professional{Professional} both{Both} other{Not set}}",
+  "@coreUsageType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "coreValidationEmail": "Enter a valid email address",
+  "coreValidationMaxLength": "Use at most {max} characters",
+  "@coreValidationMaxLength": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "coreValidationOtp": "Enter the {length}-digit code",
+  "@coreValidationOtp": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "coreValidationPasswordLength": "Use at least {min} characters",
+  "@coreValidationPasswordLength": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "coreValidationPasswordMismatch": "Passwords don't match",
+  "coreValidationRequired": "This field is required",
+  "dashboardTitle": "Home",
+  "discoverCityTitle": "Choose city",
+  "discoverEventDetailTitle": "Event details",
+  "discoverListTitle": "Events",
+  "discoverSearchTitle": "Search events",
+  "discoverTitle": "Discover events",
+  "documentsDetailTitle": "Document",
+  "documentsTitle": "Documents",
+  "documentsUploadTitle": "Upload document",
+  "notificationsTitle": "Notifications",
+  "onboardingTitle": "Welcome",
+  "profileEditTitle": "Edit profile",
+  "profileInterestsTitle": "Interests",
+  "profileTitle": "Profile",
+  "settingsDataTitle": "Your data",
+  "settingsDeleteAccountTitle": "Delete account",
+  "settingsNotificationsTitle": "Notification settings",
+  "settingsPrivacyTitle": "Privacy",
+  "settingsTitle": "Settings"
+}

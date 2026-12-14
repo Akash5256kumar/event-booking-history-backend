@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class IntegrationProvider extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['config' => 'array', 'is_enabled' => 'boolean', 'last_synced_at' => 'datetime'];

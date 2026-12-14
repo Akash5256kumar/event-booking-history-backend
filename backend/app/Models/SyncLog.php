@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Enums\SyncStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SyncLog extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [
-            'status' => \App\Enums\SyncStatus::class,
+            'status' => SyncStatus::class,
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];

@@ -1,0 +1,8 @@
+{
+  "@@locale": "en",
+  "settingsTitle": "Settings",
+  "settingsNotificationsTitle": "Notification settings",
+  "settingsPrivacyTitle": "Privacy",
+  "settingsDataTitle": "Your data",
+  "settingsDeleteAccountTitle": "Delete account"
+}

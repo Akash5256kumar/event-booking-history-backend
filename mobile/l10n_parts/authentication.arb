@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "authLoginTitle": "Sign in",
+  "authRegisterTitle": "Create account",
+  "authForgotPasswordTitle": "Forgot password",
+  "authResetPasswordTitle": "Reset password",
+  "authVerifyEmailTitle": "Verify your email",
+  "authSplashTagline": "All your bookings. One place."
+}

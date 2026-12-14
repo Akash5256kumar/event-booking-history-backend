@@ -1,0 +1,9 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          # CONTRACTS §1: wire format is snake_case (overrides guide §11 camelCase).
+          field_rename: snake
+          # Nested freezed objects serialise to plain maps so Hive (JsonBoxStore) can store them.
+          explicit_to_json: true

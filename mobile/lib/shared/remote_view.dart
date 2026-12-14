@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../core/network/booking_api.dart';
+import 'hub_widgets.dart';
+import 'remote_bloc.dart';
+
+class RemoteView extends StatelessWidget {
+  const RemoteView({
+    required this.state,
+    required this.retry,
+    required this.child,
+    super.key,
+  });
+  final RemoteState state;
+  final VoidCallback retry;
+  final Widget Function() child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.loading && state.data == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.error != null && state.data == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(state.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: retry, child: const Text('Try again')),
+            ],
+          ),
+        ),
+      );
+    }
+    return child();
+  }
+}
+
+String dateLabel(Object? value) {
+  final date = value is String ? DateTime.tryParse(value) : null;
+  return date == null
+      ? 'Date to be confirmed'
+      : DateFormat('EEE, d MMM • h:mm a').format(date.toLocal());
+}
+
+String label(Object? value) {
+  final text = value?.toString().replaceAll('_', ' ') ?? '';
+  return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+}
+
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+}
+
+Future<void> perform(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } on ApiFailure catch (error) {
+    if (context.mounted) showMessage(context, error.message);
+  }
+}
+
+class EmptyMessage extends StatelessWidget {
+  const EmptyMessage(this.title, this.description, {super.key});
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const HubIcon(Icons.inbox_outlined),
+          const SizedBox(height: 12),
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(description, style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}

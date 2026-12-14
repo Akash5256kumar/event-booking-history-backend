@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\Sync\SyncConnectedAccount;
+use App\Jobs\SyncGoogleCalendar;
+use App\Models\ConnectedAccount;
+use App\Models\IntegrationProvider;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class PlatformFeaturesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_email_verification_and_password_reset_apply_once(): void
+    {
+        $user = User::factory()->unverified()->create(['password' => 'original-password']);
+        $token = $user->createToken('Feature tests')->plainTextToken;
+        $this->withToken($token)->postJson('/api/v1/auth/email/send-code')->assertOk();
+        $code = $this->lastMailCode();
+        $this->postJson('/api/v1/auth/email/verify', ['code' => $code === '123456' ? '654321' : '123456'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'INVALID_CODE');
+        $this->postJson('/api/v1/auth/email/verify', ['code' => $code])->assertOk()->assertJsonPath('data.email_verified', true);
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertOk();
+        $reset = ['email' => $user->email, 'code' => $this->lastMailCode(), 'password' => 'updated-password', 'password_confirmation' => 'updated-password'];
+        $this->postJson('/api/v1/auth/reset-password', $reset)->assertOk();
+        $this->postJson('/api/v1/auth/reset-password', $reset)->assertGone();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'updated-password', 'device_name' => 'Test'])
+            ->assertOk()->assertJsonPath('data.user.id', $user->id);
+    }
+
+    public function test_document_download_is_signed_and_document_metadata_is_owner_scoped(): void
+    {
+        config(['booking.documents.disk' => 'local_private']);
+        $disk = Storage::fake('local_private');
+        $disk->buildTemporaryUrlsUsing(fn ($path, $expires) => URL::temporarySignedRoute('storage.local_private', $expires, ['path' => $path]));
+        Queue::fake();
+        $user = User::factory()->create();
+        $this->withToken($user->createToken('Test')->plainTextToken);
+        $upload = $this->postJson('/api/v1/documents/upload', [
+            'file' => UploadedFile::fake()->image('ticket.png'),
+        ])->assertCreated()->assertJsonPath('data.processing_status', 'uploaded');
+        $id = $upload->json('data.id');
+        $document = $user->documents()->sole();
+        $disk->assertExists($document->path);
+        $this->assertStringContainsString('signature=', $upload->json('data.download_url'));
+
+        $other = User::factory()->create()->createToken('Other')->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($other)->getJson("/api/v1/documents/{$id}")->assertNotFound();
+    }
+
+    public function test_public_events_are_distinct_from_bookings_and_admin_actions_are_audited(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $viewer = User::factory()->create();
+        $viewerToken = $viewer->createToken('Viewer')->plainTextToken;
+        $this->withToken($viewerToken)->getJson('/api/v1/admin/events')->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($admin->createToken('Admin')->plainTextToken);
+        $event = $this->postJson('/api/v1/admin/events', [
+            'title' => 'Test Technology Conference',
+            'start_datetime' => now()->addDays(3)->toIso8601String(),
+            'timezone' => 'Asia/Kolkata',
+            'city' => 'Mumbai',
+            'country' => 'IN',
+        ])->assertCreated();
+        $id = $event->json('data.id');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'admin.request', 'actor_id' => $admin->id]);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($viewerToken)->getJson("/api/v1/events/{$id}")
+            ->assertOk()->assertJsonPath('data.is_booked', false)->assertJsonPath('data.user_booking', null);
+        $this->getJson('/api/v1/events/upcoming?country=IN&city=Mumbai')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson('/api/v1/reminders', ['remindable_type' => 'event', 'remindable_id' => $id, 'offset_minutes' => 60])->assertCreated();
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_google_calendar_sync_updates_only_the_calendar_and_filters_ownership(): void
+    {
+        $user = User::factory()->create();
+        $provider = IntegrationProvider::query()->create(['key' => 'google_calendar', 'name' => 'Google Calendar', 'type' => 'calendar']);
+        $account = $user->connectedAccounts()->create([
+            'integration_provider_id' => $provider->id, 'provider' => 'google_calendar', 'external_account_id' => 'google-test',
+            'email' => 'calendar@example.test', 'status' => 'active', 'sync_enabled' => true,
+        ]);
+        $account->credential()->create(['access_token' => 'calendar-access-token', 'expires_at' => now()->addHour()]);
+        $calendar = $user->calendars()->create([
+            'connected_account_id' => $account->id, 'provider' => 'google_calendar', 'external_calendar_id' => 'primary',
+        ]);
+        $start = now()->addDay();
+        Http::preventStrayRequests();
+        Http::fake(['https://www.googleapis.com/calendar/v3/calendars/primary/events*' => Http::sequence()
+            ->push(['timeZone' => 'Asia/Kolkata', 'items' => [['id' => 'meeting-1', 'summary' => 'Consultation', 'start' => ['dateTime' => $start->toIso8601String()]]]])
+            ->push(['timeZone' => 'Asia/Kolkata', 'items' => []])]);
+
+        SyncGoogleCalendar::dispatchSync($calendar->id);
+        $this->withToken($user->createToken('Owner')->plainTextToken);
+        $this->getJson('/api/v1/calendars')->assertOk()->assertJsonPath('data.0.email', 'calendar@example.test');
+        $range = '/api/v1/calendar?from='.now()->toDateString().'&to='.now()->addDays(3)->toDateString();
+        $this->getJson($range)->assertOk()->assertJsonPath('data.0.kind', 'calendar_entry');
+        $this->getJson('/api/v1/connected-accounts')->assertJsonCount(0, 'data');
+
+        $other = User::factory()->create()->createToken('Other')->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($other)->getJson($range)->assertOk()->assertJsonCount(0, 'data');
+        SyncGoogleCalendar::dispatchSync($calendar->id);
+        $this->assertDatabaseCount('calendar_events', 0);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_outlook_webhook_checks_the_subscription_secret_and_accepts_validation_handshake(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $provider = IntegrationProvider::query()->create(['key' => 'outlook', 'name' => 'Outlook', 'type' => 'email']);
+        $account = ConnectedAccount::query()->create([
+            'user_id' => $user->id, 'provider' => 'outlook', 'integration_provider_id' => $provider->id,
+            'email' => 'outlook@example.test', 'external_account_id' => 'outlook-test', 'status' => 'active', 'sync_enabled' => true,
+        ]);
+        $account->subscriptions()->create(['provider' => 'outlook', 'provider_subscription_id' => 'subscription-id', 'client_state' => 'test-subscription-secret']);
+        $this->postJson('/api/v1/webhooks/outlook?validationToken=graph-validation')->assertOk()->assertContent('graph-validation');
+        $this->postJson('/api/v1/webhooks/outlook', ['value' => [['subscriptionId' => 'subscription-id', 'clientState' => 'incorrect']]])->assertAccepted();
+        Queue::assertNothingPushed();
+        $this->postJson('/api/v1/webhooks/outlook', ['value' => [['subscriptionId' => 'subscription-id', 'clientState' => 'test-subscription-secret']]])->assertAccepted();
+        Queue::assertPushed(SyncConnectedAccount::class, fn ($job) => $job->accountId === $account->id);
+    }
+
+    public function test_gmail_oauth_saves_the_mailbox_cursor_before_fetching_new_messages(): void
+    {
+        config([
+            'services.google.client_id' => 'test-google-client',
+            'services.google.client_secret' => 'test-google-secret',
+            'services.google.redirect' => 'https://booking.example.test/api/v1/oauth/google/callback',
+            'services.google.pubsub_topic' => null,
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'test-access', 'refresh_token' => 'test-refresh', 'expires_in' => 3600,
+            ]),
+            'https://gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
+                'emailAddress' => 'gmail@example.test', 'historyId' => '1200',
+            ]),
+        ]);
+        $user = User::factory()->create();
+        $authorization = $this->withToken($user->createToken('Owner')->plainTextToken)
+            ->postJson('/api/v1/connected-accounts/gmail/connect')->assertOk();
+        $authorizationUrl = $authorization->json('data.authorization_url');
+        $this->assertStringContainsString('code_challenge_method=S256', $authorizationUrl);
+        $this->assertStringNotContainsString('test-google-secret', $authorizationUrl);
+
+        $callback = '/api/v1/oauth/google/callback?code=test-code&state='.$authorization->json('data.state');
+        $this->get($callback)->assertRedirectContains('status=success');
+        $this->get($callback)->assertRedirectContains('error=invalid_state');
+        $account = $user->connectedAccounts()->sole();
+        $this->assertNotNull($account->cursor_established_at);
+        $this->assertSame('1200', $account->cursor('gmail_history_id')->cursor_value);
+        $this->assertDatabaseCount('source_messages', 0);
+        Http::assertSentCount(2);
+    }
+
+    private function lastMailCode(): string
+    {
+        $message = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        $this->assertMatchesRegularExpression('/\b[0-9]{6}\b/', $message->getTextBody());
+        preg_match('/\b[0-9]{6}\b/', $message->getTextBody(), $matches);
+
+        return $matches[0];
+    }
+}

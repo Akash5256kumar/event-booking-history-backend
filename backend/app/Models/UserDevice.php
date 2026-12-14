@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class UserDevice extends Model
 {
     protected $guarded = ['id'];
+
     protected $hidden = ['fcm_token'];
 
     protected function casts(): array

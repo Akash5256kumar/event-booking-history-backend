@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SourceType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,10 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class SourceRecord extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [
-            'source_type' => \App\Enums\SourceType::class,
+            'source_type' => SourceType::class,
             'source_timestamp' => 'datetime',
         ];
     }
@@ -36,6 +38,11 @@ class SourceRecord extends Model
     public function raw(): HasOne
     {
         return $this->hasOne(RawIngestionRecord::class);
+    }
+
+    public function bookingSources(): HasMany
+    {
+        return $this->hasMany(BookingSource::class);
     }
 
     public function extractions(): HasMany

@@ -24,7 +24,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by($r->ip()),
             Limit::perMinute(5)->by(strtolower((string) $r->input('email')).'|'.$r->ip()),
         ]);
-        RateLimiter::for('otp', fn (Request $r) => Limit::perMinute(3)->by($r->user()?->id ?: strtolower((string) $r->input('email'))));
+        RateLimiter::for('otp', fn (Request $r) => Limit::perMinute(3)
+            ->by($r->path().'|'.($r->user()?->id ?? strtolower((string) $r->input('email')).'|'.$r->ip())));
         RateLimiter::for('sync', fn (Request $r) => Limit::perMinute(6)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute(20)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(600)->by($r->ip()));

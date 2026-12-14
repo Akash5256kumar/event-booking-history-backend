@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\AccountStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,10 +15,11 @@ class ConnectedAccount extends Model
     use HasFactory;
 
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return [
-            'status' => \App\Enums\AccountStatus::class,
+            'status' => AccountStatus::class,
             'sync_enabled' => 'boolean',
             'is_sandbox' => 'boolean',
             'scopes' => 'array',
@@ -74,6 +77,38 @@ class ConnectedAccount extends Model
 
     public function isSyncable(): bool
     {
-        return $this->sync_enabled && $this->status === \App\Enums\AccountStatus::Active;
+        return $this->sync_enabled && $this->status === AccountStatus::Active;
+    }
+
+    /** Active accounts and accounts in a transient error streak keep syncing (so they can recover). */
+    public function canSync(): bool
+    {
+        return $this->sync_enabled && in_array($this->status, [AccountStatus::Active, AccountStatus::Error], true);
+    }
+
+    /**
+     * Persist a provider sync cursor. When $establishedAt is given this is the account's
+     * initial cursor (spec §3): the account's cursor_established_at is set once and never moved.
+     */
+    public function storeCursor(string $type, string $value, ?\DateTimeInterface $establishedAt = null): IntegrationSyncCursor
+    {
+        $cursor = $this->cursors()->firstOrNew(['cursor_type' => $type]);
+        $cursor->cursor_value = $value;
+        if ($establishedAt !== null || ! $cursor->exists) {
+            $cursor->established_at = $establishedAt ?? now();
+        }
+        $cursor->save();
+
+        if ($establishedAt !== null && $this->cursor_established_at === null) {
+            $this->forceFill(['cursor_established_at' => $establishedAt])->save();
+        }
+
+        return $cursor;
+    }
+
+    public function scopeSyncable(Builder $query): Builder
+    {
+        return $query->where('sync_enabled', true)
+            ->whereIn('status', [AccountStatus::Active->value, AccountStatus::Error->value]);
     }
 }

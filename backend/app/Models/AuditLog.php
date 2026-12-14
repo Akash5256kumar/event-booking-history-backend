@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AuditLog extends Model
 {
     protected $guarded = ['id'];
+
     public const UPDATED_AT = null;
 
     protected function casts(): array

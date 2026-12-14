@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class NotificationLog extends Model
 {
     protected $guarded = ['id'];
+
     protected function casts(): array
     {
         return ['attempted_at' => 'datetime'];

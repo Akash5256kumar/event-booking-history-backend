@@ -2,12 +2,16 @@
 
 namespace App\Providers;
 
+use App\Listeners\AccountAlertSubscriber;
+use App\Listeners\BookingLifecycleSubscriber;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
-/** Module container bindings, policies and schedules for the Discovery module. */
 class DiscoveryServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
-
-    public function boot(): void {}
+    public function boot(): void
+    {
+        Event::subscribe(AccountAlertSubscriber::class);
+        Event::subscribe(BookingLifecycleSubscriber::class);
+    }
 }
