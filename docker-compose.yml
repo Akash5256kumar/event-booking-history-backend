@@ -1,0 +1,41 @@
+# Local/staging stack. Production secrets come from the deployment environment, never this file.
+services:
+  app:
+    build: { context: ./backend, dockerfile: ../docker/php/Dockerfile }
+    env_file: ./backend/.env
+    environment: { DB_HOST: mysql, REDIS_HOST: redis }
+    volumes: ["./backend:/var/www/html"]
+    depends_on: [mysql, redis]
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8000:80"]
+    volumes:
+      - ./backend:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [app]
+  queue:
+    build: { context: ./backend, dockerfile: ../docker/php/Dockerfile }
+    command: php artisan queue:work redis --queue=high,default,ai,low --tries=5 --backoff=10,60,300 --max-time=3600
+    env_file: ./backend/.env
+    environment: { DB_HOST: mysql, REDIS_HOST: redis }
+    volumes: ["./backend:/var/www/html"]
+    depends_on: [mysql, redis]
+  scheduler:
+    build: { context: ./backend, dockerfile: ../docker/php/Dockerfile }
+    command: php artisan schedule:work
+    env_file: ./backend/.env
+    environment: { DB_HOST: mysql, REDIS_HOST: redis }
+    volumes: ["./backend:/var/www/html"]
+    depends_on: [mysql, redis]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: universal_booking
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports: ["3307:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+volumes:
+  mysql-data:

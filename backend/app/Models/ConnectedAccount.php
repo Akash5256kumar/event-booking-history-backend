@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class ConnectedAccount extends Model
+{
+    use HasFactory;
+
+    protected $guarded = ['id'];
+    protected function casts(): array
+    {
+        return [
+            'status' => \App\Enums\AccountStatus::class,
+            'sync_enabled' => 'boolean',
+            'is_sandbox' => 'boolean',
+            'scopes' => 'array',
+            'connected_at' => 'datetime',
+            'cursor_established_at' => 'datetime',
+            'last_synced_at' => 'datetime',
+            'last_error_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function integrationProvider(): BelongsTo
+    {
+        return $this->belongsTo(IntegrationProvider::class);
+    }
+
+    public function credential(): HasOne
+    {
+        return $this->hasOne(IntegrationCredential::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(IntegrationSubscription::class);
+    }
+
+    public function cursors(): HasMany
+    {
+        return $this->hasMany(IntegrationSyncCursor::class);
+    }
+
+    public function syncLogs(): HasMany
+    {
+        return $this->hasMany(SyncLog::class);
+    }
+
+    public function sourceMessages(): HasMany
+    {
+        return $this->hasMany(SourceMessage::class);
+    }
+
+    public function calendars(): HasMany
+    {
+        return $this->hasMany(ConnectedCalendar::class);
+    }
+
+    public function cursor(string $type): ?IntegrationSyncCursor
+    {
+        return $this->cursors()->where('cursor_type', $type)->first();
+    }
+
+    public function isSyncable(): bool
+    {
+        return $this->sync_enabled && $this->status === \App\Enums\AccountStatus::Active;
+    }
+}
