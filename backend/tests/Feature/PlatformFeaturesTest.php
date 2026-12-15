@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Data\EmailHistoryRange;
+use App\Integrations\Email\EmailProviderManager;
 use App\Jobs\Sync\SyncConnectedAccount;
 use App\Jobs\SyncGoogleCalendar;
 use App\Models\ConnectedAccount;
 use App\Models\IntegrationProvider;
 use App\Models\User;
+use App\Services\Accounts\ConnectedAccountRegistrar;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -171,6 +175,51 @@ class PlatformFeaturesTest extends TestCase
         $this->assertSame('1200', $account->cursor('gmail_history_id')->cursor_value);
         $this->assertDatabaseCount('source_messages', 0);
         Http::assertSentCount(2);
+    }
+
+    public function test_mailbox_history_lists_all_pages_using_provider_date_filters(): void
+    {
+        $user = User::factory()->create();
+        $registrar = app(ConnectedAccountRegistrar::class);
+        $providers = app(EmailProviderManager::class);
+        $range = new EmailHistoryRange(
+            CarbonImmutable::parse('2026-11-14T18:30:00Z'),
+            CarbonImmutable::parse('2026-11-15T18:30:00Z'),
+        );
+        $gmailUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+        $outlookUrl = "https://graph.microsoft.com/v1.0/me/mailFolders('inbox')/messages";
+        Http::preventStrayRequests();
+        Http::fake([
+            $gmailUrl.'*' => Http::sequence()
+                ->push(['messages' => [['id' => 'gmail-first']], 'nextPageToken' => 'second'])
+                ->push(['messages' => [['id' => 'gmail-second']]]),
+            $outlookUrl.'*' => Http::sequence()
+                ->push(['value' => [['id' => 'outlook-first']], '@odata.nextLink' => $outlookUrl.'?$skip=200'])
+                ->push(['value' => [['id' => 'outlook-second']]]),
+        ]);
+
+        foreach (['gmail', 'outlook'] as $provider) {
+            $account = $registrar->register($user->id, $provider, [
+                'external_id' => $provider.'-account',
+                'email' => $provider.'@example.test',
+            ], ['access_token' => 'test-access']);
+            $this->assertSame(
+                [$provider.'-first', $provider.'-second'],
+                iterator_to_array($providers->forAccount($account)->fetchHistory($account, $range)),
+            );
+            $this->assertNull($account->refresh()->cursor_established_at);
+        }
+
+        $requests = Http::recorded()->map(fn (array $pair) => $pair[0]->url())->all();
+        $this->assertCount(4, $requests);
+        parse_str((string) parse_url($requests[0], PHP_URL_QUERY), $gmailQuery);
+        $this->assertSame('INBOX', $gmailQuery['labelIds']);
+        $this->assertSame("after:{$range->start->timestamp} before:{$range->endExclusive->timestamp}", $gmailQuery['q']);
+        parse_str((string) parse_url($requests[1], PHP_URL_QUERY), $gmailNext);
+        $this->assertSame('second', $gmailNext['pageToken']);
+        parse_str((string) parse_url($requests[2], PHP_URL_QUERY), $outlookQuery);
+        $this->assertSame('receivedDateTime ge 2026-11-14T18:30:00Z and receivedDateTime lt 2026-11-15T18:30:00Z', $outlookQuery['$filter']);
+        $this->assertSame($outlookUrl.'?$skip=200', $requests[3]);
     }
 
     private function lastMailCode(): string

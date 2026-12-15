@@ -12,6 +12,7 @@ Route::prefix('connected-accounts')->middleware(['auth:sanctum', 'throttle:api']
     Route::whereNumber('id')->group(function (): void {
         Route::get('{id}', [Accounts::class, 'show']);
         Route::post('{id}/sync', [Accounts::class, 'sync'])->middleware('throttle:sync');
+        Route::post('{id}/sync-history', [Accounts::class, 'syncHistory'])->middleware('throttle:sync');
         Route::post('{id}/pause', [Accounts::class, 'pause']);
         Route::post('{id}/resume', [Accounts::class, 'resume']);
         Route::post('{id}/reconnect', [Accounts::class, 'reconnect'])->middleware('throttle:sync');

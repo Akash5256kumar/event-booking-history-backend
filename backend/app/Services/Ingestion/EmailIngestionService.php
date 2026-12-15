@@ -2,6 +2,7 @@
 
 namespace App\Services\Ingestion;
 
+use App\Data\EmailHistoryRange;
 use App\Data\NormalizedMessage;
 use App\Integrations\Email\EmailProviderManager;
 use App\Integrations\Email\Exceptions\ProviderException;
@@ -11,6 +12,7 @@ use App\Models\RawIngestionRecord;
 use App\Models\SourceMessage;
 use App\Models\SourceRecord;
 use App\Models\SyncLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,9 +29,10 @@ class EmailIngestionService
     ) {}
 
     /** @return string outcome: duplicate | gone | ignored | queued */
-    public function ingest(ConnectedAccount $account, string $messageId, ?int $syncLogId = null): string
+    public function ingest(ConnectedAccount $account, string $messageId, ?int $syncLogId = null, ?EmailHistoryRange $history = null): string
     {
-        if ($this->exists($account, $messageId)) {
+        $existing = $this->sourceMessage($account, $messageId)->first();
+        if ($existing !== null && ! $this->canImportAgain($existing, $history)) {
             return 'duplicate';
         }
 
@@ -43,12 +46,22 @@ class EmailIngestionService
             throw $e;
         }
 
-        $reason = $this->eligibility->ignoreReason($account, $message);
+        if ($history !== null && ! $history->contains($message->receivedAt)) {
+            return 'ignored';
+        }
+
+        $reason = $this->eligibility->ignoreReason($account, $message, $history !== null);
         $attachments = $reason === null && $message->attachments !== [] ? $provider->fetchAttachments($account, $messageId) : [];
 
         try {
-            $outcome = DB::transaction(function () use ($account, $message, $reason, $attachments, $syncLogId) {
-                $sourceMessage = SourceMessage::query()->create([
+            $outcome = DB::transaction(function () use ($account, $message, $reason, $attachments, $syncLogId, $history) {
+                $sourceMessage = $this->sourceMessage($account, $message->externalId)->lockForUpdate()->first();
+                if ($sourceMessage !== null && ! $this->canImportAgain($sourceMessage, $history)) {
+                    return 'duplicate';
+                }
+
+                $sourceMessage ??= new SourceMessage;
+                $sourceMessage->fill([
                     'user_id' => $account->user_id,
                     'connected_account_id' => $account->id,
                     'provider' => $account->provider,
@@ -62,23 +75,24 @@ class EmailIngestionService
                     'status' => $reason === null ? 'processed' : 'ignored',
                     'ignore_reason' => $reason,
                     'processed_at' => now(),
-                ]);
+                ])->save();
 
                 if ($reason !== null) {
                     return 'ignored';
                 }
 
-                $record = SourceRecord::query()->create([
+                $record = $sourceMessage->sourceRecord()->first() ?? new SourceRecord;
+                $record->fill([
                     'user_id' => $account->user_id,
                     'source_type' => $account->provider,
                     'source_message_id' => $sourceMessage->id,
                     'content_hash' => $this->contentHash($message),
                     'source_timestamp' => $message->receivedAt,
                     'status' => 'pending',
-                ]);
+                    'is_history_import' => $history !== null,
+                ])->save();
 
-                RawIngestionRecord::query()->create([
-                    'source_record_id' => $record->id,
+                RawIngestionRecord::query()->updateOrCreate(['source_record_id' => $record->id], [
                     'content_type' => 'text/plain',
                     'body' => $this->bodyText($message),
                     'attachments_meta' => array_map(fn (array $a) => [
@@ -87,6 +101,7 @@ class EmailIngestionService
                         'size' => $a['size'],
                         'content_base64' => base64_encode($a['content']),
                     ], $attachments) ?: null,
+                    'purged_at' => null,
                     'expires_at' => now()->addDays((int) config('booking.privacy.raw_content_retention_days', 30)),
                 ]);
 
@@ -106,9 +121,25 @@ class EmailIngestionService
         return $outcome;
     }
 
-    private function exists(ConnectedAccount $account, string $messageId): bool
+    private function sourceMessage(ConnectedAccount $account, string $messageId): Builder
     {
-        return SourceMessage::query()->where('connected_account_id', $account->id)->where('external_message_id', $messageId)->exists();
+        return SourceMessage::query()->where('connected_account_id', $account->id)->where('external_message_id', $messageId);
+    }
+
+    private function canImportAgain(SourceMessage $message, ?EmailHistoryRange $history): bool
+    {
+        if ($history === null) {
+            return false;
+        }
+        if (in_array($message->ignore_reason, [MessageEligibility::BEFORE_CONNECTION, MessageEligibility::FORWARDED_BEFORE_CONNECTION], true)) {
+            return true;
+        }
+
+        $record = $message->sourceRecord;
+
+        // A booking previously discarded by the extraction stage's connection-date check.
+        return $record !== null && ! $record->is_history_import && $record->status === 'ignored'
+            && $record->extractions()->where('status', 'ignored')->where('is_booking', true)->exists();
     }
 
     /** Body handed to the extractor: header lines + plain text (untrusted content). */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\EmailHistoryRange;
 use App\Enums\AccountStatus;
 use App\Http\Resources\ConnectedAccountResource;
 use App\Http\Resources\SyncLogResource;
@@ -13,6 +14,7 @@ use App\Models\ConnectedAccount;
 use App\Services\Accounts\AccountDisconnectService;
 use App\Support\ApiException;
 use App\Support\ApiResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ class ConnectedAccountsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return ApiResponse::success(ConnectedAccountResource::collection($request->user()->connectedAccounts()->whereIn('provider', EmailProviderManager::PROVIDERS)->latest('id')->get()));
+        return ApiResponse::success(ConnectedAccountResource::collection($request->user()->connectedAccounts()->whereIn('provider', EmailProviderManager::PROVIDERS)->with('latestHistorySync')->latest('id')->get()));
     }
 
     public function connect(Request $request, string $provider, EmailProviderManager $providers): JsonResponse
@@ -76,6 +78,35 @@ class ConnectedAccountsController extends Controller
         SyncConnectedAccount::dispatch($account->id);
 
         return ApiResponse::success(['queued' => true], 'Sync requested', 202);
+    }
+
+    public function syncHistory(Request $request, int $id): JsonResponse
+    {
+        $account = $this->owned($request, $id);
+        if (! $account->canSync() || $account->cursor_established_at === null) {
+            throw new ApiException('CONFLICT', 'Resume or reconnect this account before importing history.', 409);
+        }
+
+        $timezone = $request->user()->timezone();
+        $today = CarbonImmutable::today($timezone);
+        $data = $request->validate([
+            'period' => ['required', 'in:last_7_days,last_30_days,custom'],
+            'start_date' => ['required_if:period,custom', 'prohibited_if:period,last_7_days,last_30_days', 'date_format:Y-m-d', 'before_or_equal:'.$today->toDateString()],
+            'end_date' => ['required_if:period,custom', 'prohibited_if:period,last_7_days,last_30_days', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$today->toDateString()],
+        ]);
+
+        $range = match ($data['period']) {
+            'last_7_days' => new EmailHistoryRange($today->subDays(6)->utc(), $today->addDay()->utc()),
+            'last_30_days' => new EmailHistoryRange($today->subDays(29)->utc(), $today->addDay()->utc()),
+            'custom' => new EmailHistoryRange(
+                CarbonImmutable::parse($data['start_date'], $timezone)->utc(),
+                CarbonImmutable::parse($data['end_date'], $timezone)->addDay()->utc(),
+            ),
+        };
+
+        SyncConnectedAccount::dispatch($account->id, 'history', $range);
+
+        return ApiResponse::success(['queued' => true], 'History import requested', 202);
     }
 
     public function pause(Request $request, int $id): JsonResponse

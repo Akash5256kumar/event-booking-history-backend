@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
-import '../../core/theme/app_colors.dart';
 import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
@@ -49,9 +48,7 @@ class DashboardPage extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           children: [
             _Overview(name: (user?['name'] as String?) ?? 'there', next: next),
-            const SizedBox(height: 22),
-            Text('Booking activity', style: text.titleLarge),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
                 final columns = constraints.maxWidth > 650 ? 4 : 2;
@@ -65,18 +62,23 @@ class DashboardPage extends StatelessWidget {
                     for (final item in [
                       (
                         'total',
-                        'All bookings',
-                        Icons.confirmation_number_outlined,
+                        'Total bookings',
+                        'bookings/ticket',
                         scheme.primary,
                       ),
                       (
                         'upcoming',
                         'Upcoming',
-                        Icons.calendar_month_outlined,
+                        'navigation/calendar',
                         scheme.tertiary,
                       ),
-                      ('active', 'Live', Icons.bolt_outlined, scheme.secondary),
-                      ('past', 'Past', Icons.history, scheme.primary),
+                      (
+                        'active',
+                        'Active now',
+                        'status/confirmed',
+                        scheme.tertiary,
+                      ),
+                      ('past', 'Completed', 'status/completed', scheme.primary),
                     ])
                       SizedBox(
                         width: width,
@@ -94,31 +96,51 @@ class DashboardPage extends StatelessWidget {
             const SizedBox(height: 24),
             Text('Quick actions', style: text.titleLarge),
             const SizedBox(height: 10),
-            const Row(
-              children: [
-                Expanded(
-                  child: _Shortcut(
-                    label: 'Accounts',
-                    icon: Icons.link,
-                    path: '/accounts',
+            const IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Shortcut(
+                      label: 'Bookings',
+                      icon: 'bookings/ticket',
+                      path: '/bookings',
+                    ),
                   ),
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: _Shortcut(
-                    label: 'Documents',
-                    icon: Icons.upload_file_outlined,
-                    path: '/documents',
+                  SizedBox(width: 7),
+                  Expanded(
+                    child: _Shortcut(
+                      label: 'Events',
+                      icon: 'navigation/events',
+                      path: '/events',
+                    ),
                   ),
-                ),
-              ],
+                  SizedBox(width: 7),
+                  Expanded(
+                    child: _Shortcut(
+                      label: 'Accounts',
+                      icon: 'accounts/link',
+                      path: '/accounts',
+                    ),
+                  ),
+                  SizedBox(width: 7),
+                  Expanded(
+                    child: _Shortcut(
+                      label: 'Calendar',
+                      icon: 'navigation/calendar',
+                      path: '/calendar',
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (accounts.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text('Account sync', style: text.titleLarge),
+              const SizedBox(height: 10),
               for (final account in accounts)
                 ListTile(
-                  leading: const HubIcon(Icons.mail_outline),
+                  leading: const HubIcon.asset('accounts/email'),
                   title: Text(account['email'] as String),
                   subtitle: Text(
                     account['last_synced_at'] == null
@@ -126,29 +148,31 @@ class DashboardPage extends StatelessWidget {
                         : 'Last sync ${dateLabel(account['last_synced_at'])}',
                   ),
                   onTap: () => context.push('/accounts'),
-                ),
+                ).inCard(),
             ],
             if (events.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text('Upcoming public events', style: text.titleLarge),
+              const SizedBox(height: 10),
               for (final event in events)
                 ListTile(
-                  leading: const HubIcon(Icons.event_outlined),
+                  leading: const HubIcon.asset('navigation/events'),
                   title: Text(event['title'] as String),
                   subtitle: Text(dateLabel(event['start_datetime'])),
                   onTap: () => context.push('/events/${event['id']}'),
-                ),
+                ).inCard(),
             ],
             if ((summary['recent_updates'] as List? ?? []).isNotEmpty) ...[
               const SizedBox(height: 24),
               Text('Recent updates', style: text.titleLarge),
+              const SizedBox(height: 10),
               for (final item
                   in (summary['recent_updates'] as List).cast<Json>())
                 ListTile(
                   title: Text(item['title'] as String),
                   subtitle: Text(label(item['to_status'])),
                   onTap: () => context.push('/bookings/${item['booking_id']}'),
-                ),
+                ).inCard(),
             ],
           ],
         );
@@ -164,110 +188,98 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
     final booking = next;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppColors.brandGradient),
-        child: Stack(
-          children: [
-            const Positioned(top: -50, right: -35, child: _Ring(size: 180)),
-            const Positioned(top: -73, right: -59, child: _Ring(size: 228)),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hello, $name',
-                    style: text.headlineMedium?.copyWith(color: Colors.white),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Hello, $name', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 3),
+        Text('Your travel & event overview', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 14),
+        Material(
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(17),
+          color: const Color(0xFF442D3A),
+          child: InkWell(
+            onTap: () => booking == null
+                ? context.push('/accounts')
+                : context.push('/bookings/${booking['id']}'),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                  child: Image(
+                    image: AssetImage('assets/images/next_trip.jpg'),
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
                   ),
-                  const SizedBox(height: 16),
-                  Material(
-                    color: Colors.white.withValues(alpha: .15),
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => booking == null
-                          ? context.push('/accounts')
-                          : context.push('/bookings/${booking['id']}'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            Icon(
-                              booking == null
-                                  ? Icons.link
-                                  : Icons.upcoming_outlined,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    booking == null
-                                        ? 'Nothing upcoming'
-                                        : 'Next booking',
-                                    style: text.labelMedium?.copyWith(
-                                      color: const Color(0xFFE8E5FC),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    booking == null
-                                        ? 'Connect an email account'
-                                        : booking['title'] as String,
-                                    style: text.titleMedium?.copyWith(
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  if (booking != null)
-                                    Text(
-                                      dateLabel(booking['start_datetime']),
-                                      style: text.bodySmall?.copyWith(
-                                        color: const Color(0xFFE8E5FC),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: Colors.white,
-                            ),
-                          ],
-                        ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0xE51E1420)],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 49, 13, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              booking == null
+                                  ? 'Upcoming bookings'
+                                  : 'Your Next Trip',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              booking == null
+                                  ? 'Connect an email account'
+                                  : booking['title'] as String,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            if (booking != null)
+                              Text(
+                                dateLabel(booking['start_datetime']),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: theme.colorScheme.primary,
+                        child: HubSvgIcon(
+                          'actions/arrow-right',
+                          size: 18,
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.size});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0x33FFFFFF)),
-      ),
-    ),
-  );
 }
 
 class _Metric extends StatelessWidget {
@@ -279,7 +291,7 @@ class _Metric extends StatelessWidget {
   });
   final String label;
   final String value;
-  final IconData icon;
+  final String icon;
   final Color color;
 
   @override
@@ -287,14 +299,20 @@ class _Metric extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(13),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(10),
+        child: Row(
           children: [
-            HubIcon(icon, accent: color, size: 35),
-            const SizedBox(height: 5),
-            Text(value, style: text.headlineMedium),
-            Text(label, style: text.bodySmall),
+            HubIcon.asset(icon, accent: color, size: 32),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value, style: text.titleMedium),
+                  Text(label, style: text.bodySmall),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -309,19 +327,48 @@ class _Shortcut extends StatelessWidget {
     required this.path,
   });
   final String label;
-  final IconData icon;
+  final String icon;
   final String path;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: () => context.push(path),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 7),
-        Flexible(child: Text(label)),
-      ],
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => path == '/accounts' ? context.push(path) : context.go(path),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            HubIcon.asset(icon, size: 40),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+extension on ListTile {
+  /// Bordered card row with the spacing used on Connected Accounts.
+  Widget inCard() => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        leading: leading,
+        title: title,
+        subtitle: subtitle,
+        onTap: onTap,
+      ),
     ),
   );
 }

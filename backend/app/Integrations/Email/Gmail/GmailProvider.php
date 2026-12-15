@@ -2,6 +2,7 @@
 
 namespace App\Integrations\Email\Gmail;
 
+use App\Data\EmailHistoryRange;
 use App\Data\NormalizedMessage;
 use App\Integrations\Email\AbstractOAuthEmailProvider;
 use App\Integrations\Email\Exceptions\OAuthCallbackException;
@@ -128,6 +129,26 @@ class GmailProvider extends AbstractOAuthEmailProvider
         } while ($pageToken);
 
         return ['message_ids' => array_keys($ids), 'cursor' => $latest, 'cursor_reset' => false];
+    }
+
+    public function fetchHistory(ConnectedAccount $account, EmailHistoryRange $range): iterable
+    {
+        $pageToken = null;
+        do {
+            $response = $this->ensureOk($this->api($account, 'GET', $this->url('/messages'), ['query' => array_filter([
+                'labelIds' => 'INBOX',
+                'q' => sprintf('after:%d before:%d', $range->start->timestamp, $range->endExclusive->timestamp),
+                'maxResults' => 500,
+                'pageToken' => $pageToken,
+            ])]), 'messages_list');
+
+            foreach ($response->json('messages', []) as $message) {
+                if (isset($message['id'])) {
+                    yield (string) $message['id'];
+                }
+            }
+            $pageToken = $response->json('nextPageToken');
+        } while ($pageToken);
     }
 
     public function fetchMessage(ConnectedAccount $account, string $messageId): NormalizedMessage

@@ -24,6 +24,7 @@ class ConnectedAccountResource extends JsonResource
             'last_sync_status' => $this->last_sync_status,
             'last_sync_message' => $this->last_sync_message,
             'is_sandbox' => (bool) $this->is_sandbox,
+            'latest_history_sync' => SyncLogResource::make($this->whenLoaded('latestHistorySync')),
             'recent_syncs' => SyncLogResource::collection($this->whenLoaded('syncLogs')),
         ];
     }

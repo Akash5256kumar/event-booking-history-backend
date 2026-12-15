@@ -26,8 +26,6 @@ class BookingDetailsPage extends StatelessWidget {
         child: () {
           final booking = bloc.state.record!;
           final fields = <String, Object?>{
-            'Provider': booking['provider'],
-            'Reference': booking['booking_reference'],
             'Booking date': booking['booking_date'],
             'Category': label(booking['category']),
             'Booking timezone': booking['timezone'],
@@ -45,36 +43,134 @@ class BookingDetailsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const BrandMark(),
-                      const SizedBox(height: 14),
-                      Text(
-                        booking['title'] as String,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: scheme.onPrimaryContainer,
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        image: booking['subcategory'] == 'flight'
+                            ? const DecorationImage(
+                                image: AssetImage(
+                                  'assets/images/next_trip.jpg',
+                                ),
+                                fit: BoxFit.cover,
+                                colorFilter: ColorFilter.mode(
+                                  Color(0x720E1821),
+                                  BlendMode.darken,
+                                ),
+                              )
+                            : null,
+                      ),
+                      padding: const EdgeInsets.fromLTRB(15, 33, 15, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (booking['provider'] case final String provider)
+                            Text(
+                              provider,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: booking['subcategory'] == 'flight'
+                                    ? Colors.white
+                                    : scheme.onPrimaryContainer,
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  booking['title'] as String,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: booking['subcategory'] == 'flight'
+                                        ? Colors.white
+                                        : scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                              if (booking['booking_status']
+                                  case final String status)
+                                HubPill(
+                                  label(status),
+                                  asset: switch (status) {
+                                    'confirmed' => 'status/confirmed',
+                                    'pending' => 'status/pending',
+                                    'cancelled' => 'status/cancelled',
+                                    'completed' => 'status/completed',
+                                    _ => null,
+                                  },
+                                  accent: status == 'confirmed'
+                                      ? scheme.tertiary
+                                      : scheme.primary,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (booking['booking_reference']
+                        case final String reference)
+                      Padding(
+                        padding: const EdgeInsets.all(13),
+                        child: Row(
+                          children: [
+                            Text(
+                              booking['subcategory'] == 'flight'
+                                  ? 'PNR'
+                                  : 'Reference',
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                reference,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      HubPill(
-                        label(booking['booking_status']),
-                        accent: booking['booking_status'] == 'confirmed'
-                            ? scheme.tertiary
-                            : scheme.primary,
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 9,
+                runSpacing: 8,
+                children: [
+                  _BookingAction(
+                    icon: 'navigation/calendar',
+                    title: 'Calendar',
+                    onTap: () => context.go('/calendar'),
+                  ),
+                  if (booking['start_datetime'] != null &&
+                      booking['timeline'] == 'upcoming')
+                    _BookingAction(
+                      icon: 'actions/reminder',
+                      title: 'Set reminder',
+                      onTap: () =>
+                          addReminder(context, 'booking', booking['id'] as int),
+                    ),
+                  _BookingAction(
+                    icon: 'bookings/ticket',
+                    title: 'Documents',
+                    onTap: () async {
+                      await context.push(
+                        '/documents?booking_id=${booking['id']}',
+                      );
+                      if (!bloc.isClosed) bloc.add(const LoadRemote());
+                    },
+                  ),
+                  if (booking['provider_url'] case final String url)
+                    _BookingAction(
+                      icon: 'actions/arrow-right',
+                      title: 'Provider',
+                      onTap: () => openWebLink(context, url),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -109,26 +205,6 @@ class BookingDetailsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-              if (booking['provider_url'] case final String url)
-                OutlinedButton(
-                  onPressed: () => openWebLink(context, url),
-                  child: const Text('Open provider'),
-                ),
-              if (booking['start_datetime'] != null &&
-                  booking['timeline'] == 'upcoming')
-                OutlinedButton(
-                  onPressed: () =>
-                      addReminder(context, 'booking', booking['id'] as int),
-                  child: const Text('Set reminder'),
-                ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await context.push('/documents?booking_id=${booking['id']}');
-                  if (!bloc.isClosed) bloc.add(const LoadRemote());
-                },
-                icon: const Icon(Icons.attach_file),
-                label: const Text('Manage booking documents'),
-              ),
               for (final section in [
                 'documents',
                 'sources',
@@ -137,10 +213,11 @@ class BookingDetailsPage extends StatelessWidget {
               ])
                 if ((booking[section] as List? ?? []).isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text(
-                    label(section),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text(switch (section) {
+                    'status_history' => 'Booking timeline',
+                    'documents' => 'Attached documents',
+                    _ => label(section),
+                  }, style: Theme.of(context).textTheme.titleMedium),
                   for (final item in (booking[section] as List).cast<Json>())
                     ListTile(
                       title: Text(
@@ -191,6 +268,30 @@ class BookingDetailsPage extends StatelessWidget {
       if (context.mounted) Navigator.pop(context);
     });
   }
+}
+
+class _BookingAction extends StatelessWidget {
+  const _BookingAction({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+  final String icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onTap,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HubIcon.asset(icon, size: 33),
+        const SizedBox(height: 4),
+        Text(title, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    ),
+  );
 }
 
 class FlexibleDetail extends StatelessWidget {

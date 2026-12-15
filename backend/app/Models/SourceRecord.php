@@ -17,6 +17,7 @@ class SourceRecord extends Model
         return [
             'source_type' => SourceType::class,
             'source_timestamp' => 'datetime',
+            'is_history_import' => 'boolean',
         ];
     }
 

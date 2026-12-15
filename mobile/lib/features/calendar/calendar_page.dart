@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/network/booking_api.dart';
 import '../../shared/remote_bloc.dart';
+import '../../shared/hub_widgets.dart';
 import '../../shared/remote_view.dart';
 
 class CalendarBloc extends RemoteBloc {
@@ -70,7 +71,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 ),
                 IconButton(
                   onPressed: () => changeMonth(1),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const HubSvgIcon('actions/chevron-right'),
                   tooltip: 'Next month',
                 ),
               ],
@@ -91,68 +92,114 @@ class _CalendarPageState extends State<CalendarPage> {
                 state: state,
                 retry: () => bloc.add(LoadRemote(query: _query())),
                 child: () => ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
-                    if (_monthView) ...[
-                      Row(
-                        children: [
-                          for (final weekday in const [
-                            'M',
-                            'T',
-                            'W',
-                            'T',
-                            'F',
-                            'S',
-                            'S',
-                          ])
-                            Expanded(child: Center(child: Text(weekday))),
-                        ],
-                      ),
-                      GridView.count(
-                        crossAxisCount: 7,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        childAspectRatio: 1.2,
-                        children: [
-                          for (var empty = 1; empty < _month.weekday; empty++)
-                            const SizedBox.shrink(),
-                          for (var day = 1; day <= days; day++)
-                            Center(
-                              child: ChoiceChip(
-                                label: Text('$day'),
-                                selected: day == _day,
-                                onSelected: (select) =>
-                                    setState(() => _day = select ? day : null),
+                    if (_monthView)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  for (final weekday in const [
+                                    'Sun',
+                                    'Mon',
+                                    'Tue',
+                                    'Wed',
+                                    'Thu',
+                                    'Fri',
+                                    'Sat',
+                                  ])
+                                    Expanded(
+                                      child: Center(child: Text(weekday)),
+                                    ),
+                                ],
                               ),
-                            ),
-                        ],
+                              GridView.count(
+                                crossAxisCount: 7,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                childAspectRatio: 1.2,
+                                children: [
+                                  for (
+                                    var empty = 0;
+                                    empty < _month.weekday % 7;
+                                    empty++
+                                  )
+                                    const SizedBox.shrink(),
+                                  for (var day = 1; day <= days; day++)
+                                    Center(
+                                      child: SizedBox.square(
+                                        dimension: 40,
+                                        child: IconButton(
+                                          tooltip: 'Select day $day',
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: day == _day
+                                                ? Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary
+                                                : null,
+                                            foregroundColor: day == _day
+                                                ? Theme.of(
+                                                    context,
+                                                  ).colorScheme.onPrimary
+                                                : null,
+                                          ),
+                                          onPressed: () => setState(
+                                            () =>
+                                                _day = day == _day ? null : day,
+                                          ),
+                                          icon: Text('$day'),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ],
+                    const SizedBox(height: 22),
+                    Text(
+                      _day == null
+                          ? 'Agenda'
+                          : DateFormat.yMMMd().format(
+                              DateTime(_month.year, _month.month, _day!),
+                            ),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 10),
                     if (rows.isEmpty)
                       const EmptyMessage(
                         'Nothing scheduled',
                         'Bookings and public events appear here when they have dates.',
                       ),
                     for (final item in rows)
-                      ListTile(
-                        leading: Icon(
-                          item['kind'] == 'booking'
-                              ? Icons.confirmation_number_outlined
-                              : Icons.event_outlined,
-                        ),
-                        title: Text(item['title'] as String),
-                        subtitle: Text(
-                          '${label(item['kind'])} • ${dateLabel(item['start'])}',
-                        ),
-                        onTap: switch (item['kind']) {
-                          'booking' => () => context.push(
-                            '/bookings/${item['id']}',
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Card(
+                          child: ListTile(
+                            leading: HubIcon.asset(
+                              item['kind'] == 'booking'
+                                  ? 'bookings/ticket'
+                                  : 'navigation/events',
+                            ),
+                            title: Text(item['title'] as String),
+                            subtitle: Text(
+                              '${label(item['kind'])} • ${dateLabel(item['start'])}',
+                            ),
+                            onTap: switch (item['kind']) {
+                              'booking' => () => context.push(
+                                '/bookings/${item['id']}',
+                              ),
+                              'event' => () => context.push(
+                                '/events/${item['id']}',
+                              ),
+                              _ => null,
+                            },
                           ),
-                          'event' => () => context.push(
-                            '/events/${item['id']}',
-                          ),
-                          _ => null,
-                        },
+                        ),
                       ),
                   ],
                 ),

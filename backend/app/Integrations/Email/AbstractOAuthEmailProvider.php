@@ -187,7 +187,7 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
         $request = $this->http()->withToken($this->credential($account)->access_token)->withHeaders($options['headers'] ?? []);
 
         return $this->send(fn () => match (strtoupper($method)) {
-            'GET' => $request->get($url, $options['query'] ?? []),
+            'GET' => empty($options['query']) ? $request->get($url) : $request->get($url, $options['query']),
             'POST' => $request->post($url, $options['json'] ?? []),
             'PATCH' => $request->patch($url, $options['json'] ?? []),
             'DELETE' => $request->delete($url),

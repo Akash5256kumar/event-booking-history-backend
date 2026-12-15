@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ConnectedAccount;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -12,6 +13,76 @@ use Tests\TestCase;
 class BookingFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_history_import_respects_dates_and_preserves_the_incremental_cursor(): void
+    {
+        $inbox = sys_get_temp_dir().'/booking-history-'.Str::uuid();
+        config([
+            'integrations.sandbox' => true,
+            'integrations.sandbox_inbox_path' => $inbox,
+            'booking.ai.provider' => 'heuristic',
+            'services.google.client_id' => null,
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 10:00', 'Asia/Kolkata'));
+        $user = User::factory()->create();
+        $this->withToken($user->createToken('History test')->plainTextToken);
+
+        try {
+            $this->postJson('/api/v1/connected-accounts/gmail/connect')->assertOk();
+            $account = $user->connectedAccounts()->sole();
+            $base = "/api/v1/connected-accounts/{$account->id}";
+            $depart = now()->addDays(5)->toIso8601String();
+            foreach ([
+                'WEEK01' => '2026-12-09T00:00:00+05:30',
+                'WEEK02' => '2026-12-08T23:59:59+05:30',
+                'PAST01' => '2026-11-16T00:00:00+05:30',
+                'PAST02' => '2026-11-15T23:59:59+05:30',
+                'PAST03' => '2026-11-15T00:00:00+05:30',
+                'PAST04' => '2026-11-14T23:59:59+05:30',
+            ] as $reference => $received) {
+                File::put("{$inbox}/{$account->id}/{$reference}.json", json_encode([
+                    'from' => 'Example Airlines <tickets@example.test>',
+                    'subject' => 'Flight booking confirmed',
+                    'text' => "Booking reference: {$reference}\nAirline: Example Airlines\nDeparture: {$depart}\nOrigin: Delhi\nDestination: Mumbai\nBooked on: 2026-11-14",
+                    'received_at' => $received,
+                ], JSON_THROW_ON_ERROR));
+            }
+
+            $this->postJson("$base/sync")->assertAccepted();
+            $cursor = $account->cursor('sandbox_seen')->cursor_value;
+            $this->assertDatabaseCount('bookings', 0);
+
+            $this->postJson("$base/sync-history", ['period' => 'last_7_days'])->assertAccepted();
+            $this->assertDatabaseHas('bookings', ['booking_reference' => 'WEEK01']);
+            $this->assertDatabaseMissing('bookings', ['booking_reference' => 'WEEK02']);
+
+            $this->postJson("$base/sync-history", ['period' => 'last_30_days'])->assertAccepted();
+            $this->assertDatabaseHas('bookings', ['booking_reference' => 'PAST01']);
+            $this->assertDatabaseHas('bookings', ['booking_reference' => 'WEEK02']);
+            $this->assertDatabaseCount('bookings', 3);
+
+            $range = ['period' => 'custom', 'start_date' => '2026-11-15', 'end_date' => '2026-11-15'];
+            $this->postJson("$base/sync-history", $range)->assertAccepted();
+            $this->assertDatabaseHas('bookings', ['booking_reference' => 'PAST02']);
+            $this->assertDatabaseHas('bookings', ['booking_reference' => 'PAST03']);
+            $this->assertDatabaseCount('bookings', 5);
+            $this->getJson('/api/v1/connected-accounts')->assertOk()
+                ->assertJsonPath('data.0.latest_history_sync.status', 'success')
+                ->assertJsonPath('data.0.latest_history_sync.messages_seen', 2);
+
+            $this->postJson("$base/sync-history", $range)->assertAccepted();
+            $this->assertDatabaseCount('bookings', 5);
+            $this->assertSame($cursor, $account->cursor('sandbox_seen')->cursor_value);
+
+            $this->travel(1)->minute();
+            $this->postJson("$base/sync-history", [...$range, 'end_date' => '2026-11-14'])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'VALIDATION_ERROR');
+            $this->postJson("$base/pause")->assertOk();
+            $this->postJson("$base/sync-history", $range)->assertConflict();
+        } finally {
+            File::deleteDirectory($inbox);
+        }
+    }
 
     public function test_a_new_sandbox_booking_is_visible_only_to_its_owner(): void
     {

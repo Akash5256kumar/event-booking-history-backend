@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Sync;
 
+use App\Data\EmailHistoryRange;
 use App\Enums\AccountStatus;
 use App\Integrations\Email\Exceptions\ReauthRequiredException;
 use App\Models\ConnectedAccount;
@@ -22,6 +23,7 @@ class ProcessEmailMessage implements ShouldQueue
         public readonly int $accountId,
         public readonly string $messageId,
         public readonly ?int $syncLogId = null,
+        public readonly ?EmailHistoryRange $history = null,
     ) {}
 
     /** @return list<int> */
@@ -38,8 +40,13 @@ class ProcessEmailMessage implements ShouldQueue
             return;
         }
 
+        $history = $this->history ?? null;
+        if ($history !== null && ! $account->canSync()) {
+            return;
+        }
+
         try {
-            $ingestion->ingest($account, $this->messageId, $this->syncLogId);
+            $ingestion->ingest($account, $this->messageId, $this->syncLogId, $history);
         } catch (ReauthRequiredException) {
             // Account flagged; the message will be picked up again after reconnecting
             // only if still within the cursor window — nothing to retry here.

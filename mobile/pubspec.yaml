@@ -23,6 +23,7 @@ dependencies:
     sdk: flutter
   flutter_screenutil: ^5.9.3
   flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.5.1
   freezed_annotation: ^3.1.0
   get_it: ^9.3.0
   go_router: ^18.2.0
@@ -54,3 +55,9 @@ flutter:
   generate: true
   assets:
     - assets/images/
+    - assets/icons/navigation/
+    - assets/icons/accounts/
+    - assets/icons/actions/
+    - assets/icons/bookings/
+    - assets/icons/events/
+    - assets/icons/status/

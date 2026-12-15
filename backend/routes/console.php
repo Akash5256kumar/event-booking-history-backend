@@ -98,7 +98,9 @@ Artisan::command('sandbox:booking-email {account}', function (): void {
     $this->info("Added sandbox booking email {$reference} to account {$account->id}.");
 })->purpose('Add an eligible synthetic booking email to a connected sandbox mailbox');
 
-Schedule::command('accounts:poll')->everyFifteenMinutes()->withoutOverlapping();
+$mailboxPollMinutes = max(1, min(60, (int) config('booking.sync.fallback_poll_minutes')));
+$mailboxPollSchedule = $mailboxPollMinutes === 60 ? '0 * * * *' : "*/{$mailboxPollMinutes} * * * *";
+Schedule::command('accounts:poll')->cron($mailboxPollSchedule)->withoutOverlapping();
 Schedule::command('accounts:renew-subscriptions')->hourly()->withoutOverlapping();
 Schedule::command('calendars:poll')->hourly()->withoutOverlapping();
 Schedule::command('events:sync')->everySixHours()->withoutOverlapping();

@@ -91,6 +91,13 @@ final class BookingUpsertService
                     return new UpsertResult(UpsertResult::DISMISSED, $booking);
                 }
 
+                if ($source->is_history_import && $source->source_timestamp !== null
+                    && BookingSource::query()->where('booking_id', $booking->id)->where('received_at', '>', $source->source_timestamp)->exists()) {
+                    $this->attachSource($booking, $source, $extracted, 'duplicate');
+
+                    return new UpsertResult(UpsertResult::DUPLICATE, $booking);
+                }
+
                 return match ($intent) {
                     'cancel' => $this->cancel($booking, $source, $extracted, $data, $highConfidence),
                     'refund' => $this->refund($booking, $source, $extracted, $data, $highConfidence),

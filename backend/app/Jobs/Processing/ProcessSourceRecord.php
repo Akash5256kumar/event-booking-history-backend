@@ -155,6 +155,9 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
         if ($threshold === null) {
             return true;
         }
+        if ($source->is_history_import) {
+            return false;
+        }
         $threshold = $threshold->toImmutable()->subMinutes((int) config('booking.historical_tolerance_minutes'));
         if (filled($result['original_sent_at'] ?? null)) {
             try {

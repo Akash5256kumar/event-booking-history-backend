@@ -60,6 +60,11 @@ class ConnectedAccount extends Model
         return $this->hasMany(SyncLog::class);
     }
 
+    public function latestHistorySync(): HasOne
+    {
+        return $this->hasOne(SyncLog::class)->ofMany(['id' => 'max'], fn (Builder $query) => $query->where('trigger', 'history'));
+    }
+
     public function sourceMessages(): HasMany
     {
         return $this->hasMany(SourceMessage::class);

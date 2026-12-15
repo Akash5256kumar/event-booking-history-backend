@@ -24,6 +24,7 @@ import 'features/connected_accounts/connected_accounts_page.dart';
 import 'features/dashboard/dashboard_page.dart';
 import 'features/documents/documents_page.dart';
 import 'features/event_discovery/events_page.dart';
+import 'features/intro/intro_page.dart';
 import 'features/notifications/notifications_page.dart';
 import 'features/notifications/reminders_page.dart';
 import 'features/profile/profile_page.dart';
@@ -36,14 +37,26 @@ Future<void> main() async {
   final preferences = PreferencesStore(await SharedPreferences.getInstance());
   await AppInfo.load();
   runApp(
-    BookingHub(api: BookingApi(), theme: ThemeModeController(preferences)),
+    BookingHub(
+      api: BookingApi(),
+      theme: ThemeModeController(preferences),
+      preferences: preferences,
+    ),
   );
 }
 
 class BookingHub extends StatefulWidget {
-  const BookingHub({required this.api, this.theme, super.key});
+  const BookingHub({
+    required this.api,
+    this.theme,
+    this.preferences,
+    super.key,
+  });
   final BookingApi api;
   final ThemeModeController? theme;
+
+  /// When null (tests), the first-launch intro is skipped.
+  final PreferencesStore? preferences;
 
   @override
   State<BookingHub> createState() => _BookingHubState();
@@ -57,6 +70,13 @@ class _BookingHubState extends State<BookingHub> {
   late final PushRegistration _push;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   int? _pushUser;
+  late bool _introSeen = widget.preferences?.introSeen ?? true;
+
+  void _finishIntro() {
+    _introSeen = true;
+    unawaited(widget.preferences?.markIntroSeen());
+    _router.go('/login');
+  }
 
   @override
   void initState() {
@@ -92,18 +112,25 @@ class _BookingHubState extends State<BookingHub> {
         final path = route.uri.path;
         final auth = _auth.state;
         if (auth.user == null) {
+          if (!_introSeen) return path == '/intro' ? null : '/intro';
           if (auth.loading && path != '/login') {
             return path == '/splash' ? null : '/splash';
           }
           return path == '/login' ? null : '/login';
         }
         if (route.uri.host == 'oauth-complete' || path == '/oauth-complete') {
+          final emailSetup =
+              auth.user?['onboarding_completed'] == false &&
+              route.uri.queryParameters['provider'] != 'google_calendar';
           return Uri(
             path: route.uri.queryParameters['provider'] == 'google_calendar'
                 ? '/calendars'
+                : emailSetup
+                ? '/onboarding/accounts'
                 : '/accounts',
             queryParameters: {
               'status': route.uri.queryParameters['status'] ?? 'error',
+              if (emailSetup) 'email': '1',
             },
           ).toString();
         }
@@ -116,13 +143,20 @@ class _BookingHubState extends State<BookingHub> {
       },
       routes: [
         GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
+        GoRoute(
+          path: '/intro',
+          builder: (_, _) => IntroPage(onDone: _finishIntro),
+        ),
         GoRoute(path: '/login', builder: (_, _) => const AuthenticationPage()),
         GoRoute(
           path: '/onboarding',
-          builder: (_, _) => BlocProvider(
+          builder: (_, state) => BlocProvider(
             create: (_) => OnboardingBloc(api),
-            child: const OnboardingPage(),
+            child: OnboardingPage(
+              emailStep: state.uri.queryParameters['email'] == '1',
+            ),
           ),
+          routes: [GoRoute(path: 'accounts', builder: _connectedAccounts)],
         ),
         GoRoute(path: '/oauth-complete', builder: (_, _) => const _Splash()),
         ShellRoute(
@@ -147,46 +181,40 @@ class _BookingHubState extends State<BookingHub> {
             ),
             GoRoute(path: '/events', builder: (_, _) => const EventsPage()),
             GoRoute(path: '/calendar', builder: (_, _) => const CalendarPage()),
+            GoRoute(
+              path: '/profile',
+              builder: (_, _) => BlocProvider(
+                create: (_) => ProfileBloc(api),
+                child: const ProfilePage(),
+              ),
+            ),
+            GoRoute(
+              path: '/bookings/:id',
+              builder: (_, state) {
+                final id = int.tryParse(state.pathParameters['id']!);
+                if (id == null) return const _Missing();
+                return BlocProvider(
+                  create: (_) =>
+                      BookingDetailsBloc(api, id)..add(const LoadRemote()),
+                  child: const BookingDetailsPage(),
+                );
+              },
+            ),
+            GoRoute(
+              path: '/events/:id',
+              builder: (_, state) {
+                final id = int.tryParse(state.pathParameters['id']!);
+                if (id == null) return const _Missing();
+                return BlocProvider(
+                  create: (_) =>
+                      EventDetailsBloc(api, id)..add(const LoadRemote()),
+                  child: const EventDetailsPage(),
+                );
+              },
+            ),
           ],
         ),
-        GoRoute(
-          path: '/bookings/:id',
-          builder: (_, state) {
-            final id = int.tryParse(state.pathParameters['id']!);
-            if (id == null) return const _Missing();
-            return BlocProvider(
-              create: (_) =>
-                  BookingDetailsBloc(api, id)..add(const LoadRemote()),
-              child: const BookingDetailsPage(),
-            );
-          },
-        ),
-        GoRoute(
-          path: '/events/:id',
-          builder: (_, state) {
-            final id = int.tryParse(state.pathParameters['id']!);
-            if (id == null) return const _Missing();
-            return BlocProvider(
-              create: (_) => EventDetailsBloc(api, id)..add(const LoadRemote()),
-              child: const EventDetailsPage(),
-            );
-          },
-        ),
-        GoRoute(
-          path: '/accounts',
-          builder: (_, state) => MultiBlocProvider(
-            providers: [
-              BlocProvider(
-                create: (_) =>
-                    ConnectedAccountsBloc(api)..add(const LoadRemote()),
-              ),
-              BlocProvider(create: (_) => AccountSyncBloc(api)),
-            ],
-            child: ConnectedAccountsPage(
-              callback: state.uri.queryParameters['status'],
-            ),
-          ),
-        ),
+        GoRoute(path: '/accounts', builder: _connectedAccounts),
         GoRoute(
           path: '/calendars',
           builder: (_, state) => BlocProvider(
@@ -221,13 +249,6 @@ class _BookingHubState extends State<BookingHub> {
           ),
         ),
         GoRoute(
-          path: '/profile',
-          builder: (_, _) => BlocProvider(
-            create: (_) => ProfileBloc(api),
-            child: const ProfilePage(),
-          ),
-        ),
-        GoRoute(
           path: '/settings',
           builder: (_, _) => BlocProvider(
             create: (_) => SettingsBloc(api)..add(const LoadRemote()),
@@ -238,6 +259,20 @@ class _BookingHubState extends State<BookingHub> {
       errorBuilder: (_, _) => const _Missing(),
     );
   }
+
+  Widget _connectedAccounts(BuildContext context, GoRouterState state) =>
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) =>
+                ConnectedAccountsBloc(widget.api)..add(const LoadRemote()),
+          ),
+          BlocProvider(create: (_) => AccountSyncBloc(widget.api)),
+        ],
+        child: ConnectedAccountsPage(
+          callback: state.uri.queryParameters['status'],
+        ),
+      );
 
   @override
   void dispose() {
@@ -278,55 +313,80 @@ class _BookingHubState extends State<BookingHub> {
 class _Navigation extends StatelessWidget {
   const _Navigation({required this.path, required this.child});
 
-  static const paths = ['/home', '/bookings', '/events', '/calendar'];
+  static const paths = [
+    '/home',
+    '/bookings',
+    '/events',
+    '/calendar',
+    '/profile',
+  ];
   static const titles = [
-    'Booking Hub',
+    'SolutionBowl',
     'My bookings',
-    'Discover events',
-    'Calendar',
+    'Discover\nevents',
+    'Your\ncalendar',
+    'Your profile',
+  ];
+  static const subtitles = [
+    '',
+    'Every trip, ticket and reservation in one place.',
+    'Find concerts, sports and meetups near you.',
+    'Bookings and events, day by day.',
+    'Manage your account, alerts and data.',
   ];
   final String path;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final selected = paths.indexOf(path);
+    final rootPath = '/${path.split('/')[1]}';
+    final selected = paths.indexOf(rootPath);
+    final isDetail = path != rootPath;
     return Scaffold(
-      appBar: AppBar(
-        title: selected == 0
-            ? Row(
-                children: [
-                  const BrandMark(size: 34),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      AppConfig.appName,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+      appBar: isDetail
+          ? null
+          : AppBar(
+              title: const BrandMark(size: 32),
+              centerTitle: true,
+              actions: [
+                if (selected == 3)
+                  IconButton(
+                    onPressed: () => context.push('/calendars'),
+                    icon: const HubSvgIcon('accounts/link'),
+                    tooltip: 'Connected calendars',
                   ),
-                ],
-              )
-            : Text(titles[selected]),
-        actions: [
-          if (selected == 3)
-            IconButton(
-              onPressed: () => context.push('/calendars'),
-              icon: const Icon(Icons.link),
-              tooltip: 'Connected calendars',
+                IconButton(
+                  onPressed: () => context.push('/notifications'),
+                  icon: const HubSvgIcon('actions/notification'),
+                  tooltip: 'Notifications',
+                ),
+                if (selected == 0)
+                  IconButton(
+                    onPressed: () => context.go('/profile'),
+                    icon: const HubSvgIcon('navigation/profile'),
+                    tooltip: 'Profile',
+                  ),
+              ],
             ),
-          IconButton(
-            onPressed: () => context.push('/notifications'),
-            icon: const Icon(Icons.notifications_none),
-            tooltip: 'Notifications',
-          ),
-          IconButton(
-            onPressed: () => context.push('/profile'),
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: 'Profile',
-          ),
-        ],
-      ),
-      body: SafeArea(child: child),
+      body: isDetail
+          ? child
+          : SafeArea(
+              child: selected <= 0
+                  ? child
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          child: HubHeader(
+                            titles[selected],
+                            subtitles[selected],
+                          ),
+                        ),
+                        Expanded(child: child),
+                      ],
+                    ),
+            ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
@@ -340,24 +400,24 @@ class _Navigation extends StatelessWidget {
           onDestinationSelected: (index) => context.go(paths[index]),
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
+              icon: HubSvgIcon('navigation/home'),
               label: 'Home',
             ),
             NavigationDestination(
-              icon: Icon(Icons.confirmation_number_outlined),
-              selectedIcon: Icon(Icons.confirmation_number_rounded),
+              icon: HubSvgIcon('navigation/bookings'),
               label: 'Bookings',
             ),
             NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore_rounded),
-              label: 'Discover',
+              icon: HubSvgIcon('navigation/events'),
+              label: 'Events',
             ),
             NavigationDestination(
-              icon: Icon(Icons.calendar_today_outlined),
-              selectedIcon: Icon(Icons.calendar_today_rounded),
+              icon: HubSvgIcon('navigation/calendar'),
               label: 'Calendar',
+            ),
+            NavigationDestination(
+              icon: HubSvgIcon('navigation/profile'),
+              label: 'Profile',
             ),
           ],
         ),
@@ -370,15 +430,48 @@ class _Splash extends StatelessWidget {
   const _Splash();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          BrandMark(size: 68),
-          SizedBox(height: 20),
-          CircularProgressIndicator(),
-        ],
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const BrandMark(size: 104),
+                  const SizedBox(height: 32),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: const Image(
+                      image: AssetImage('assets/images/travel_onboarding.jpg'),
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Track bookings.\nDiscover events.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Stay organised, all in one place.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 28),
+                  const SizedBox.square(
+                    dimension: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );

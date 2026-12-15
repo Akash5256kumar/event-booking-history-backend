@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 
@@ -23,7 +24,7 @@ class NotificationsPage extends StatelessWidget {
         actions: [
           IconButton(
             onPressed: () => context.push('/reminders'),
-            icon: const Icon(Icons.alarm_outlined),
+            icon: const HubSvgIcon('actions/reminder'),
             tooltip: 'Reminders',
           ),
           if (state.rows.any((item) => item['read_at'] == null))

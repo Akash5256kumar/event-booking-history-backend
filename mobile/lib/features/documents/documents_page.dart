@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
@@ -48,7 +49,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
       appBar: AppBar(title: const Text('Documents')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _uploading ? null : () => _upload(bloc),
-        icon: const Icon(Icons.upload_file),
+        icon: const HubSvgIcon('actions/upload'),
         label: Text(_uploading ? 'Uploading…' : 'Upload'),
       ),
       body: RemoteView(
@@ -64,7 +65,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ),
             for (final document in state.rows)
               ListTile(
-                leading: const Icon(Icons.insert_drive_file_outlined),
+                leading: const HubSvgIcon('actions/download'),
                 title: Text(document['original_name'] as String),
                 subtitle: Text(label(document['processing_status'])),
                 onTap: () => perform(context, () async {

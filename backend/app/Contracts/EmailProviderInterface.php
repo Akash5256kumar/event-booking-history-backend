@@ -2,6 +2,7 @@
 
 namespace App\Contracts;
 
+use App\Data\EmailHistoryRange;
 use App\Data\NormalizedMessage;
 use App\Models\ConnectedAccount;
 use App\Models\User;
@@ -31,6 +32,9 @@ interface EmailProviderInterface
      * @return array{message_ids: list<string>, cursor: string|null, cursor_reset: bool}
      */
     public function fetchChanges(ConnectedAccount $account): array;
+
+    /** @return iterable<string> Inbox message IDs received within the requested range. */
+    public function fetchHistory(ConnectedAccount $account, EmailHistoryRange $range): iterable;
 
     public function commitCursor(ConnectedAccount $account, string $cursor): void;
 

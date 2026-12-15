@@ -70,7 +70,10 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                         controller: _name,
                         decoration: const InputDecoration(
                           labelText: 'Name',
-                          prefixIcon: Icon(Icons.person_outline),
+                          prefixIcon: Center(
+                            widthFactor: 1,
+                            child: HubSvgIcon('navigation/profile'),
+                          ),
                         ),
                         validator: _required,
                       ),
@@ -81,7 +84,10 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email address',
-                        prefixIcon: Icon(Icons.alternate_email),
+                        prefixIcon: Center(
+                          widthFactor: 1,
+                          child: HubSvgIcon('accounts/email'),
+                        ),
                       ),
                       validator: _required,
                     ),
@@ -262,47 +268,17 @@ class _AuthHero extends StatelessWidget {
   const _AuthHero();
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
-    child: Stack(
-      children: [
-        Positioned.fill(
-          child: Image.asset(
-            'assets/images/airport_banner.jpg',
-            fit: BoxFit.cover,
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF11102A).withValues(alpha: .93),
-                  const Color(0xFF282050).withValues(alpha: .18),
-                ],
-                stops: const [0.0, 1.0],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const BrandMark(size: 42),
-              const SizedBox(height: 36),
-              Text(
-                AppConfig.appName,
-                style: Theme.of(
-                  context,
-                ).textTheme.displayMedium?.copyWith(color: Colors.white),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => const Column(
+    children: [
+      BrandMark(size: 94),
+      SizedBox(height: 8),
+      Image(
+        image: AssetImage('assets/images/travel_onboarding.jpg'),
+        height: 155,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      ),
+    ],
   );
 }
 

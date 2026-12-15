@@ -29,7 +29,7 @@ class EventsPage extends StatefulWidget {
 class _EventsPageState extends State<EventsPage> {
   final _city = TextEditingController();
   final _query = TextEditingController();
-  String _section = 'upcoming';
+  String _section = 'trending';
   String _country = 'IN';
   String? _category;
 
@@ -55,7 +55,7 @@ class _EventsPageState extends State<EventsPage> {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Column(
                   children: [
                     Row(
@@ -91,21 +91,26 @@ class _EventsPageState extends State<EventsPage> {
                       controller: _query,
                       onSubmitted: (_) => load(),
                       decoration: InputDecoration(
-                        labelText: 'Search events',
+                        hintText: 'Search events, artists, venues…',
+                        prefixIcon: const Center(
+                          widthFactor: 1,
+                          child: HubSvgIcon('actions/search'),
+                        ),
                         suffixIcon: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
                               onPressed: load,
-                              icon: const Icon(Icons.search),
+                              icon: const HubSvgIcon('actions/search'),
                               tooltip: 'Search events',
                             ),
                             IconButton(
                               tooltip: 'Event category',
-                              icon: Icon(
-                                _category == null
-                                    ? Icons.filter_list
-                                    : Icons.filter_alt,
+                              icon: HubSvgIcon(
+                                'actions/filter',
+                                color: _category == null
+                                    ? null
+                                    : Theme.of(context).colorScheme.primary,
                               ),
                               onPressed: () => perform(context, () async {
                                 final categories = await bloc.categories();
@@ -153,14 +158,70 @@ class _EventsPageState extends State<EventsPage> {
                 ),
               ),
               SizedBox(
+                height: 69,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final item in [
+                      (null, 'All', Theme.of(context).colorScheme.primary),
+                      ('music', 'Music', const Color(0xFFAF275A)),
+                      (
+                        'sports',
+                        'Sports',
+                        Theme.of(context).colorScheme.primary,
+                      ),
+                      ('business', 'Business', const Color(0xFF7339A5)),
+                      ('technology', 'Tech', const Color(0xFF6539AC)),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 9),
+                        child: Material(
+                          color: _category == item.$1
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              setState(() => _category = item.$1);
+                              load();
+                            },
+                            child: SizedBox(
+                              width: 57,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  HubIcon.asset(
+                                    _eventIcon(item.$1),
+                                    accent: item.$3,
+                                    size: 33,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    item.$2,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelSmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
                 height: 52,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
                     for (final section in {
-                      'upcoming': 'Upcoming',
                       'trending': 'Trending',
+                      'upcoming': 'Upcoming',
                       'recommended': 'For you',
                       'new': 'Newly announced',
                       'professional': 'Professional',
@@ -170,6 +231,11 @@ class _EventsPageState extends State<EventsPage> {
                         child: ChoiceChip(
                           selected: _section == section.key,
                           label: Text(section.value),
+                          labelStyle: TextStyle(
+                            color: _section == section.key
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : Theme.of(context).colorScheme.onSurface,
+                          ),
                           onSelected: (_) =>
                               setState(() => _section = section.key),
                         ),
@@ -182,7 +248,7 @@ class _EventsPageState extends State<EventsPage> {
                   state: state,
                   retry: load,
                   child: () => ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                     children: [
                       if (state.rows.isEmpty)
                         const EmptyMessage(
@@ -217,6 +283,17 @@ class _EventsPageState extends State<EventsPage> {
   };
 }
 
+String _eventIcon(Object? category) => switch (category) {
+  'concerts' => 'events/concert',
+  'music' => 'events/music',
+  'sports' => 'events/sports',
+  'business' || 'conferences' => 'events/conference',
+  'workshops' => 'events/workshop',
+  'exhibitions' => 'events/exhibition',
+  'food' => 'bookings/restaurant',
+  _ => 'navigation/events',
+};
+
 class _EventCard extends StatelessWidget {
   const _EventCard(this.event);
   final Json event;
@@ -234,21 +311,13 @@ class _EventCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (event['image_url'] case final String image)
-                Image.network(
-                  image,
-                  height: 132,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
+              _EventCover(event: event, height: 144),
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    HubIcon(
-                      Icons.event_available_outlined,
+                    HubIcon.asset(
+                      _eventIcon(category?['slug']),
                       accent: theme.colorScheme.tertiary,
                     ),
                     const SizedBox(width: 12),
@@ -277,7 +346,7 @@ class _EventCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right),
+                    const HubSvgIcon('actions/chevron-right'),
                   ],
                 ),
               ),
@@ -289,14 +358,58 @@ class _EventCard extends StatelessWidget {
   }
 }
 
+class _EventCover extends StatelessWidget {
+  const _EventCover({required this.event, required this.height});
+
+  final Json event;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = event['category'] as Json?;
+    final placeholder = ['concerts', 'music'].contains(category?['slug'])
+        ? Image.asset(
+            'assets/images/concert_cover.jpg',
+            width: double.infinity,
+            height: height,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+          )
+        : const SizedBox.shrink();
+    final url = event['image_url'];
+    if (url is! String || url.isEmpty) return placeholder;
+    return Image.network(
+      url,
+      width: double.infinity,
+      height: height,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => placeholder,
+    );
+  }
+}
+
 class EventDetailsPage extends StatelessWidget {
   const EventDetailsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<EventDetailsBloc>();
+    final theme = Theme.of(context);
+    final event = bloc.state.record;
+    final url = event?['registration_url'] as String?;
     return Scaffold(
-      appBar: AppBar(title: const Text('Event details')),
+      appBar: AppBar(
+        title: const Text('Event details'),
+        actions: [
+          if (url != null && url.isNotEmpty)
+            IconButton(
+              tooltip: 'Open event website',
+              onPressed: () => openWebLink(context, url),
+              icon: const Icon(Icons.open_in_new),
+            ),
+        ],
+      ),
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
@@ -305,85 +418,106 @@ class EventDetailsPage extends StatelessWidget {
           final source = event['source'] as Json?;
           final booking = event['user_booking'] as Json?;
           final category = event['category'] as Json?;
+          final price = [
+            event['currency'],
+            event['ticket_price'],
+            if (event['ticket_price_max'] != null)
+              '– ${event['ticket_price_max']}',
+          ].whereType<String>().join(' ');
+
           return ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              if (event['image_url'] case final String image)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    image,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
-                ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: _EventCover(event: event, height: 178),
+              ),
               const SizedBox(height: 12),
               Text(
                 event['title'] as String,
-                style: Theme.of(context).textTheme.headlineMedium,
+                style: theme.textTheme.headlineMedium,
               ),
-              if (category?['name'] case final String name)
-                Text(name, style: Theme.of(context).textTheme.labelLarge),
-              ListTile(
-                leading: const Icon(Icons.schedule),
-                title: Text(dateLabel(event['start_datetime'])),
-                subtitle: Text(label(event['event_status'])),
+              if (category?['name'] case final String name) ...[
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerLeft, child: HubPill(name)),
+              ],
+              const SizedBox(height: 10),
+              _EventInfo(
+                icon: const HubSvgIcon('navigation/calendar'),
+                title: dateLabel(event['start_datetime']),
+                subtitle: label(event['event_status']),
               ),
               if (event['venue'] case final String venue)
-                ListTile(
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(venue),
-                  subtitle: Text(
-                    [
-                      event['address'],
-                      event['city'],
-                      event['state'],
-                      event['country'],
-                    ].whereType<String>().join(', '),
-                  ),
+                _EventInfo(
+                  icon: const HubSvgIcon('actions/location'),
+                  title: venue,
+                  subtitle: [
+                    event['address'],
+                    event['city'],
+                    event['state'],
+                    event['country'],
+                  ].whereType<String>().join(', '),
                 ),
               if (event['organizer'] case final String organizer)
-                ListTile(
-                  leading: const Icon(Icons.people_outline),
-                  title: Text(organizer),
-                  subtitle: const Text('Organizer'),
+                _EventInfo(
+                  icon: const Icon(Icons.people_outline),
+                  title: organizer,
                 ),
-              if (event['ticket_price'] case final String price)
-                ListTile(
-                  leading: const Icon(Icons.sell_outlined),
-                  title: Text(
-                    [
-                      event['currency'],
-                      price,
-                      if (event['ticket_price_max'] != null)
-                        '– ${event['ticket_price_max']}',
-                    ].whereType<String>().join(' '),
+              if (source?['provider'] case final String provider)
+                _EventInfo(
+                  icon: const HubSvgIcon('bookings/ticket'),
+                  title: label(provider),
+                  subtitle: event['last_verified_at'] == null
+                      ? null
+                      : 'Verified ${dateLabel(event['last_verified_at'])}',
+                ),
+              if (event['ticket_price'] != null || url != null) ...[
+                const Divider(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: event['ticket_price'] == null
+                          ? const SizedBox.shrink()
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Starting from',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                                Text(price, style: theme.textTheme.titleLarge),
+                              ],
+                            ),
+                    ),
+                    if (url != null && url.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: () => openWebLink(context, url),
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Book Tickets'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (event['description'] case final String description)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('About Event', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 6),
+                        Text(description),
+                      ],
+                    ),
                   ),
                 ),
-              if (event['description'] case final String description)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(description),
-                ),
-              Text(
-                [
-                  source?['provider'],
-                  if (event['last_verified_at'] != null)
-                    'Verified ${dateLabel(event['last_verified_at'])}',
-                ].whereType<String>().join(' • '),
-              ),
-              const SizedBox(height: 12),
               if (booking != null)
                 TextButton(
                   onPressed: () =>
                       context.push('/bookings/${booking['booking_id']}'),
                   child: const Text('View your confirmed booking'),
-                ),
-              if (event['registration_url'] case final String url)
-                FilledButton(
-                  onPressed: () => openWebLink(context, url),
-                  child: const Text('Open registration'),
                 ),
               if (event['event_status'] == 'scheduled')
                 OutlinedButton(
@@ -395,6 +529,29 @@ class EventDetailsPage extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _EventInfo extends StatelessWidget {
+  const _EventInfo({required this.icon, required this.title, this.subtitle});
+
+  final Widget icon;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: IconTheme.merge(
+        data: IconThemeData(size: 20, color: theme.colorScheme.primary),
+        child: icon,
+      ),
+      title: Text(title),
+      subtitle: subtitle == null || subtitle!.isEmpty ? null : Text(subtitle!),
     );
   }
 }

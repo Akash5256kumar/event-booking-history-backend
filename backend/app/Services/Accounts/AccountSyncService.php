@@ -2,6 +2,7 @@
 
 namespace App\Services\Accounts;
 
+use App\Data\EmailHistoryRange;
 use App\Enums\AccountStatus;
 use App\Enums\SyncStatus;
 use App\Events\Accounts\AccountSyncFailed;
@@ -20,9 +21,9 @@ class AccountSyncService
     public function __construct(private readonly EmailProviderManager $providers) {}
 
     /** @return SyncLog|null null when the account is not syncable (paused/disconnected/reauth) */
-    public function sync(ConnectedAccount $account, string $trigger): ?SyncLog
+    public function sync(ConnectedAccount $account, string $trigger, ?EmailHistoryRange $history = null): ?SyncLog
     {
-        if (! $account->canSync()) {
+        if (! $account->canSync() || ($history !== null && $account->cursor_established_at === null)) {
             return null;
         }
 
@@ -37,11 +38,13 @@ class AccountSyncService
 
         try {
             $provider = $this->providers->forAccount($account);
-            $changes = $provider->fetchChanges($account);
-            foreach ($changes['message_ids'] as $messageId) {
-                ProcessEmailMessage::dispatch($account->id, (string) $messageId, $log->id);
+            $changes = $history === null ? $provider->fetchChanges($account) : null;
+            $seen = 0;
+            foreach ($changes['message_ids'] ?? $provider->fetchHistory($account, $history) as $messageId) {
+                ProcessEmailMessage::dispatch($account->id, (string) $messageId, $log->id, $history);
+                $seen++;
             }
-            if ($changes['cursor'] !== null && ! $changes['cursor_reset']) {
+            if ($changes !== null && $changes['cursor'] !== null && ! $changes['cursor_reset']) {
                 $provider->commitCursor($account, $changes['cursor']);
             }
         } catch (ReauthRequiredException $e) {
@@ -50,15 +53,21 @@ class AccountSyncService
             return $log; // provider already flagged the account and fired AccountReauthRequired
         } catch (Throwable $e) {
             $this->finishFailed($log, 'SYNC_FAILED', $this->safeMessage($e));
-            $this->recordFailure($account->refresh(), $this->safeMessage($e));
+            if ($history === null) {
+                $this->recordFailure($account->refresh(), $this->safeMessage($e));
+            }
             throw $e; // let the queue retry with backoff
         }
 
         $log->forceFill([
             'status' => SyncStatus::Success,
             'finished_at' => now(),
-            'messages_seen' => count($changes['message_ids']),
+            'messages_seen' => $seen,
         ])->save();
+
+        if ($history !== null) {
+            return $log;
+        }
 
         $account->refresh()->forceFill([
             'status' => $account->status === AccountStatus::Error ? AccountStatus::Active : $account->status,

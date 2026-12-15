@@ -19,22 +19,24 @@ class MessageEligibility
 
     public const PREFILTER = 'prefilter';
 
-    public function ignoreReason(ConnectedAccount $account, NormalizedMessage $message): ?string
+    public function ignoreReason(ConnectedAccount $account, NormalizedMessage $message, bool $includeHistory = false): ?string
     {
         $established = $account->cursor_established_at;
         if ($established === null) {
             return self::BEFORE_CONNECTION; // no cursor yet → nothing is eligible
         }
 
-        $threshold = CarbonImmutable::parse($established);
-        if ($message->receivedAt === null || $message->receivedAt->lt($threshold)) {
-            return self::BEFORE_CONNECTION;
-        }
+        if (! $includeHistory) {
+            $threshold = CarbonImmutable::parse($established);
+            if ($message->receivedAt === null || $message->receivedAt->lt($threshold)) {
+                return self::BEFORE_CONNECTION;
+            }
 
-        $original = $this->forwardedOriginalDate($message);
-        $tolerance = (int) config('booking.historical_tolerance_minutes', 10);
-        if ($original !== null && $original->lt(CarbonImmutable::parse($established)->subMinutes($tolerance))) {
-            return self::FORWARDED_BEFORE_CONNECTION;
+            $original = $this->forwardedOriginalDate($message);
+            $tolerance = (int) config('booking.historical_tolerance_minutes', 10);
+            if ($original !== null && $original->lt($threshold->subMinutes($tolerance))) {
+                return self::FORWARDED_BEFORE_CONNECTION;
+            }
         }
 
         if (! $this->hasPdf($message) && ! $this->matchesKeywords($message)) {

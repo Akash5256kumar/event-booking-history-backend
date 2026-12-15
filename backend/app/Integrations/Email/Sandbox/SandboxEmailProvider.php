@@ -3,6 +3,7 @@
 namespace App\Integrations\Email\Sandbox;
 
 use App\Contracts\EmailProviderInterface;
+use App\Data\EmailHistoryRange;
 use App\Data\NormalizedMessage;
 use App\Integrations\Email\Exceptions\OAuthCallbackException;
 use App\Integrations\Email\Exceptions\ProviderException;
@@ -97,6 +98,16 @@ class SandboxEmailProvider implements EmailProviderInterface
     public function commitCursor(ConnectedAccount $account, string $cursor): void
     {
         $account->storeCursor(self::CURSOR, $cursor);
+    }
+
+    public function fetchHistory(ConnectedAccount $account, EmailHistoryRange $range): iterable
+    {
+        foreach (File::glob($this->inbox($account).'/*.json') as $file) {
+            $id = pathinfo($file, PATHINFO_FILENAME);
+            if ($range->contains($this->fetchMessage($account, $id)->receivedAt)) {
+                yield $id;
+            }
+        }
     }
 
     public function fetchMessage(ConnectedAccount $account, string $messageId): NormalizedMessage

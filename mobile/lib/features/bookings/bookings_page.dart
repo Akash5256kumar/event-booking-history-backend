@@ -19,14 +19,13 @@ class BookingsPage extends StatefulWidget {
 class _BookingsPageState extends State<BookingsPage> {
   static const _filters = {
     'upcoming': 'Upcoming',
-    'live': 'Live',
+    'live': 'Active',
     'past': 'Past',
     'cancelled': 'Cancelled',
     'unscheduled': 'Unscheduled',
   };
   final _search = TextEditingController();
   String _timeline = 'upcoming';
-  String? _category;
   Json _advanced = const {};
 
   @override
@@ -41,7 +40,6 @@ class _BookingsPageState extends State<BookingsPage> {
       query: {
         'timeline': _timeline,
         ..._advanced,
-        if (_category != null) 'category': _category,
         if (_search.text.trim().isNotEmpty) 'q': _search.text.trim(),
       },
     ),
@@ -52,65 +50,10 @@ class _BookingsPageState extends State<BookingsPage> {
     final state = context.watch<BookingBloc>().state;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: TextField(
-            controller: _search,
-            onSubmitted: (_) => _load(),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              labelText: 'Search by booking, reference or provider',
-              suffixIcon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: _load,
-                    icon: const Icon(Icons.search),
-                    tooltip: 'Search',
-                  ),
-                  IconButton(
-                    onPressed: _filtersDialog,
-                    icon: const Icon(Icons.tune),
-                    tooltip: 'More booking filters',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: DropdownButtonFormField<String>(
-            initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
-            items: const [
-              DropdownMenuItem(child: Text('All categories')),
-              DropdownMenuItem(value: 'travel', child: Text('Travel')),
-              DropdownMenuItem(
-                value: 'accommodation',
-                child: Text('Accommodation'),
-              ),
-              DropdownMenuItem(
-                value: 'entertainment',
-                child: Text('Entertainment'),
-              ),
-              DropdownMenuItem(value: 'sports', child: Text('Sports')),
-              DropdownMenuItem(
-                value: 'professional',
-                child: Text('Professional'),
-              ),
-              DropdownMenuItem(value: 'other', child: Text('Other')),
-            ],
-            onChanged: (value) {
-              setState(() => _category = value);
-              _load();
-            },
-          ),
-        ),
         SizedBox(
-          height: 56,
+          height: 47,
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             scrollDirection: Axis.horizontal,
             children: [
               for (final filter in _filters.entries)
@@ -119,6 +62,11 @@ class _BookingsPageState extends State<BookingsPage> {
                   child: ChoiceChip(
                     label: Text(filter.value),
                     selected: _timeline == filter.key,
+                    labelStyle: TextStyle(
+                      color: _timeline == filter.key
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurface,
+                    ),
                     onSelected: (_) {
                       setState(() => _timeline = filter.key);
                       _load();
@@ -126,6 +74,27 @@ class _BookingsPageState extends State<BookingsPage> {
                   ),
                 ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: TextField(
+            controller: _search,
+            onSubmitted: (_) => _load(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search bookings…',
+              prefixIcon: IconButton(
+                onPressed: _load,
+                icon: const HubSvgIcon('actions/search'),
+                tooltip: 'Search',
+              ),
+              suffixIcon: IconButton(
+                onPressed: _filtersDialog,
+                icon: const HubSvgIcon('actions/filter'),
+                tooltip: 'More booking filters',
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -142,7 +111,7 @@ class _BookingsPageState extends State<BookingsPage> {
                 await result;
               },
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   if (state.rows.isEmpty)
@@ -195,6 +164,7 @@ class _BookingFilters extends StatefulWidget {
 }
 
 class _BookingFiltersState extends State<_BookingFilters> {
+  late String? _category = widget.initial['category'] as String?;
   late String? _provider = widget.initial['provider'] as String?;
   late String? _status = widget.initial['status'] as String?;
   late String? _sort = widget.initial['sort'] as String?;
@@ -213,6 +183,15 @@ class _BookingFiltersState extends State<_BookingFilters> {
           _dropdown('Provider', _provider, {
             for (final provider in widget.providers) provider: provider,
           }, (value) => _provider = value),
+          const SizedBox(height: 10),
+          _dropdown('Category', _category, const {
+            'travel': 'Travel',
+            'accommodation': 'Accommodation',
+            'entertainment': 'Entertainment',
+            'sports': 'Sports',
+            'professional': 'Professional',
+            'other': 'Other',
+          }, (value) => _category = value),
           const SizedBox(height: 10),
           _dropdown('Status', _status, {
             for (final value in [
@@ -259,6 +238,7 @@ class _BookingFiltersState extends State<_BookingFilters> {
       FilledButton(
         onPressed: () => Navigator.pop(context, <String, dynamic>{
           if (_provider != null) 'provider': _provider,
+          if (_category != null) 'category': _category,
           if (_status != null) 'status': _status,
           if (_sort != null) 'sort': _sort,
           if (_from != null) 'from': DateFormat('yyyy-MM-dd').format(_from!),
@@ -318,71 +298,74 @@ class BookingCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final review = booking['needs_verification'] == true;
     final status = booking['booking_status'];
-    final color = review
-        ? scheme.secondary
-        : switch (status) {
-            'confirmed' || 'active' => scheme.tertiary,
-            'cancelled' || 'failed' => scheme.error,
-            _ => scheme.primary,
-          };
-    final icon = switch (booking['subcategory']) {
-      'flight' => Icons.flight_takeoff,
-      'hotel' => Icons.hotel_outlined,
-      'train' => Icons.train_outlined,
-      _ => Icons.confirmation_number_outlined,
+    final subcategory = booking['subcategory'];
+    final icon = switch (subcategory) {
+      'flight' => 'bookings/flight',
+      'hotel' || 'resort' => 'bookings/hotel',
+      'train' => 'bookings/train',
+      'bus' => 'bookings/bus',
+      'car' || 'cab' || 'taxi' => 'bookings/car',
+      'movie' => 'bookings/movie',
+      'restaurant' => 'bookings/restaurant',
+      _ => 'bookings/ticket',
     };
+    final mutedCategory = subcategory == 'movie'
+        ? const Color(0xFF7A35B2)
+        : scheme.primary;
+    final providerAndDate = [
+      if (booking['provider'] case final String provider) provider,
+      dateLabel(booking['start_datetime']),
+    ].join(' • ');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 9),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/bookings/${booking['id']}'),
           child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(10),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    HubIcon(icon, accent: color),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            booking['title'] as String,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          if (booking['provider'] case final String provider)
-                            Text(provider, style: theme.textTheme.bodySmall),
-                        ],
+                HubIcon.asset(icon, accent: mutedCategory, size: 39),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        booking['title'] as String,
+                        style: theme.textTheme.titleSmall,
                       ),
+                      const SizedBox(height: 2),
+                      Text(providerAndDate, style: theme.textTheme.bodySmall),
+                      if (booking['booking_reference']
+                          case final String reference)
+                        Text(
+                          '${subcategory == 'flight' ? 'PNR' : 'Booking'}: $reference',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (review || ['cancelled', 'failed'].contains(status))
+                        HubPill(
+                          review ? 'Needs verification' : label(status),
+                          accent: review ? scheme.secondary : scheme.error,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 7),
+                if (subcategory == 'flight')
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Image(
+                      image: AssetImage('assets/images/next_trip.jpg'),
+                      height: 47,
+                      width: 55,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-                  ],
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(),
-                ),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      dateLabel(booking['start_datetime']),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    if (review || status != null)
-                      HubPill(
-                        review ? 'Needs verification' : label(status),
-                        accent: color,
-                      ),
-                  ],
-                ),
+                  )
+                else
+                  const HubSvgIcon('actions/chevron-right', size: 19),
               ],
             ),
           ),

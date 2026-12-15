@@ -27,7 +27,7 @@ android {
         applicationId = providers.gradleProperty("bookingApplicationId")
             .getOrElse("com.solutionbowl.booking_hub")
         manifestPlaceholders["bookingAppName"] = providers.gradleProperty("bookingAppName")
-            .getOrElse("Booking Hub")
+            .getOrElse("SolutionBowl")
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

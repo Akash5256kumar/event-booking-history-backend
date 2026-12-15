@@ -2,6 +2,7 @@
 
 namespace App\Integrations\Email\Outlook;
 
+use App\Data\EmailHistoryRange;
 use App\Data\NormalizedMessage;
 use App\Integrations\Email\AbstractOAuthEmailProvider;
 use App\Integrations\Email\Exceptions\OAuthCallbackException;
@@ -91,10 +92,10 @@ class OutlookProvider extends AbstractOAuthEmailProvider
                 'query' => $query,
                 'headers' => ['Prefer' => 'odata.maxpagesize=200'],
             ]), 'delta_initial');
-            if ($delta = $response->json('@odata.deltaLink')) {
+            if ($delta = ($response->json()['@odata.deltaLink'] ?? null)) {
                 return (string) $delta;
             }
-            $url = $this->deltaUrl((string) $response->json('@odata.nextLink'));
+            $url = $this->deltaUrl((string) ($response->json()['@odata.nextLink'] ?? null));
             $query = [];
             if ($url === '') {
                 break;
@@ -135,10 +136,10 @@ class OutlookProvider extends AbstractOAuthEmailProvider
                 }
             }
 
-            if ($delta = $response->json('@odata.deltaLink')) {
+            if ($delta = ($response->json()['@odata.deltaLink'] ?? null)) {
                 return ['message_ids' => array_keys($ids), 'cursor' => (string) $delta, 'cursor_reset' => false];
             }
-            $url = $this->deltaUrl((string) $response->json('@odata.nextLink'));
+            $url = $this->deltaUrl((string) ($response->json()['@odata.nextLink'] ?? null));
             if ($url === '') {
                 break;
             }
@@ -158,6 +159,26 @@ class OutlookProvider extends AbstractOAuthEmailProvider
         }
 
         return $url;
+    }
+
+    public function fetchHistory(ConnectedAccount $account, EmailHistoryRange $range): iterable
+    {
+        $url = $this->graph('/'.self::INBOX_RESOURCE);
+        $query = [
+            '$select' => 'id',
+            '$top' => 200,
+            '$filter' => sprintf('receivedDateTime ge %s and receivedDateTime lt %s', $range->start->toIso8601ZuluString(), $range->endExclusive->toIso8601ZuluString()),
+        ];
+        while ($url !== '') {
+            $response = $this->ensureOk($this->api($account, 'GET', $url, ['query' => $query]), 'messages_list');
+            foreach ($response->json('value', []) as $message) {
+                if (isset($message['id'])) {
+                    yield (string) $message['id'];
+                }
+            }
+            $url = $this->deltaUrl((string) ($response->json()['@odata.nextLink'] ?? null));
+            $query = [];
+        }
     }
 
     public function fetchMessage(ConnectedAccount $account, string $messageId): NormalizedMessage

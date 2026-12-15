@@ -8,6 +8,7 @@ import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
+import '../authentication/authentication_bloc.dart';
 import 'connected_accounts_bloc.dart';
 
 class ConnectedAccountsPage extends StatelessWidget {
@@ -18,7 +19,6 @@ class ConnectedAccountsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final accounts = context.watch<ConnectedAccountsBloc>();
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return BlocConsumer<AccountSyncBloc, RemoteState>(
       listener: (context, state) {
         if (state.error != null) showMessage(context, state.error!);
@@ -30,13 +30,22 @@ class ConnectedAccountsPage extends StatelessWidget {
         final actions = context.read<AccountSyncBloc>();
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Connected accounts'),
+            title: const BrandMark(size: 32),
+            centerTitle: true,
             leading: BackButton(
               onPressed: () {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.go('/home');
+                  context.go(
+                    context
+                                .read<AuthenticationBloc>()
+                                .state
+                                .user?['onboarding_completed'] ==
+                            false
+                        ? '/onboarding?email=1'
+                        : '/home',
+                  );
                 }
               },
             ),
@@ -68,64 +77,81 @@ class ConnectedAccountsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                   ],
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(22),
+                  Text(
+                    'Connect your\nemail accounts',
+                    style: theme.textTheme.headlineLarge,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Track new bookings automatically from your email.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 18),
+                  for (final provider in [
+                    (
+                      'gmail',
+                      'Connect Gmail',
+                      const Color(0xFFDA4138),
+                      'Sync bookings, tickets and reservations',
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Add a mailbox',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                            ),
+                    (
+                      'outlook',
+                      'Connect Outlook',
+                      const Color(0xFF1466BD),
+                      'Sync your Microsoft email account',
+                    ),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Card(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Import new bookings from Gmail or Outlook.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                            ),
+                          leading: HubSvgIcon(
+                            'accounts/${provider.$1}',
+                            color: provider.$3,
+                            size: 32,
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final provider in [
-                                ('gmail', 'Gmail', Icons.mail_outline),
-                                ('outlook', 'Outlook', Icons.inbox_outlined),
-                              ])
-                                FilledButton.icon(
-                                  onPressed: sync.loading
-                                      ? null
-                                      : () => _authorize(
-                                          context,
-                                          actions,
-                                          '${provider.$1}/connect',
-                                        ),
-                                  icon: Icon(provider.$3, size: 18),
-                                  label: Text(provider.$2),
+                          title: Text(
+                            provider.$2,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          subtitle: Text(
+                            provider.$4,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          trailing: HubSvgIcon(
+                            'actions/plus',
+                            color: theme.colorScheme.primary,
+                          ),
+                          onTap: sync.loading
+                              ? null
+                              : () => _authorize(
+                                  context,
+                                  actions,
+                                  '${provider.$1}/connect',
                                 ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
+                    ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: const Icon(Icons.shield_outlined),
+                    subtitle: Text(
+                      'We check new inbox emails for bookings. You can also choose a date range to import older bookings.',
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
                   const SizedBox(height: 22),
                   Text('Your mailboxes', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 10),
                   if (accounts.state.rows.isEmpty)
-                    const Card(
-                      child: EmptyMessage(
-                        'No connected accounts',
-                        'Choose an email provider to get started.',
-                      ),
+                    const EmptyMessage(
+                      'No connected accounts',
+                      'Choose an email provider to get started.',
                     ),
                   for (final account in accounts.state.rows)
                     Padding(
@@ -158,6 +184,8 @@ class ConnectedAccountsPage extends StatelessWidget {
     final provider = account['provider'];
     final id = account['id'] as int;
     final active = ['active', 'error'].contains(status);
+    final canImportHistory = active && account['sync_enabled'] == true;
+    final history = account['latest_history_sync'] as Json?;
     final canPause = active || status == 'paused';
     final canReconnect = [
       'disconnected',
@@ -177,10 +205,12 @@ class ConnectedAccountsPage extends StatelessWidget {
           children: [
             Row(
               children: [
-                HubIcon(
-                  provider == 'gmail'
-                      ? Icons.mail_outline
-                      : Icons.inbox_outlined,
+                HubIcon.asset(
+                  switch (provider) {
+                    'gmail' => 'accounts/gmail',
+                    'outlook' => 'accounts/outlook',
+                    _ => 'accounts/email',
+                  },
                   accent: provider == 'gmail'
                       ? scheme.secondary
                       : scheme.primary,
@@ -246,7 +276,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                 HubPill(
                   label(status),
                   accent: color,
-                  icon: status == 'active' ? Icons.check_circle_outline : null,
+                  asset: status == 'active' ? 'status/confirmed' : null,
                 ),
                 if (account['is_sandbox'] == true)
                   const HubPill('Sandbox', icon: Icons.science_outlined),
@@ -264,22 +294,45 @@ class ConnectedAccountsPage extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(message, style: theme.textTheme.bodySmall),
               ),
+            if (history != null) ...[
+              const SizedBox(height: 8),
+              Text(switch (history['status']) {
+                'running' => 'Scanning inbox history…',
+                'failed' => 'History scan failed. You can try again.',
+                _ =>
+                  'History scan finished · ${history['bookings_created'] ?? 0} bookings added so far',
+              }, style: theme.textTheme.bodySmall),
+            ],
             if (active) ...[
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final result = await actions.run('$id/sync');
-                        if (context.mounted && result?['queued'] == true) {
-                          showMessage(
-                            context,
-                            'Sync requested. Refresh to see the latest result.',
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.sync, size: 18),
-                label: const Text('Sync now'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (canImportHistory)
+                    FilledButton.tonalIcon(
+                      onPressed: busy
+                          ? null
+                          : () => _importHistory(context, actions, id),
+                      icon: const HubSvgIcon('actions/clock', size: 18),
+                      label: const Text('Sync email history'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            final result = await actions.run('$id/sync');
+                            if (context.mounted && result?['queued'] == true) {
+                              showMessage(
+                                context,
+                                'Sync requested. Refresh to see the latest result.',
+                              );
+                            }
+                          },
+                    icon: const Icon(Icons.sync, size: 18),
+                    label: const Text('Sync now'),
+                  ),
+                ],
               ),
             ],
           ],
@@ -287,6 +340,79 @@ class ConnectedAccountsPage extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _importHistory(
+    BuildContext context,
+    AccountSyncBloc actions,
+    int id,
+  ) async {
+    final period = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Sync email history',
+                style: Theme.of(sheet).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Import bookings from inbox emails received in the selected dates. Dates use your profile time zone.',
+              ),
+              const SizedBox(height: 10),
+              for (final (label, preset) in const [
+                ('Last 7 days', 'last_7_days'),
+                ('Last 30 days', 'last_30_days'),
+              ])
+                ListTile(
+                  leading: const HubIcon.asset('actions/clock'),
+                  title: Text(label),
+                  subtitle: const Text('Includes today'),
+                  onTap: () => Navigator.pop(sheet, preset),
+                ),
+              ListTile(
+                leading: const HubIcon.asset('navigation/calendar'),
+                title: const Text('Custom date range'),
+                onTap: () => Navigator.pop(sheet, 'custom'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (period == null || !context.mounted) return;
+
+    final data = <String, Object>{'period': period};
+    if (period == 'custom') {
+      final today = DateUtils.dateOnly(DateTime.now());
+      final range = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(1970),
+        lastDate: today,
+        helpText: 'Select email dates',
+        saveText: 'Sync history',
+      );
+      if (range == null || !context.mounted) return;
+
+      data['start_date'] = _calendarDate(range.start);
+      data['end_date'] = _calendarDate(range.end);
+    }
+
+    final result = await actions.run('$id/sync-history', data: data);
+    if (context.mounted && result?['queued'] == true) {
+      showMessage(
+        context,
+        'History import queued. Refresh here to check its status.',
+      );
+    }
+  }
+
+  String _calendarDate(DateTime date) =>
+      date.toIso8601String().split('T').first;
 
   Future<void> _authorize(
     BuildContext context,

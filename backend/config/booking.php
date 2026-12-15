@@ -51,7 +51,7 @@ return [
     ],
 
     'sync' => [
-        'fallback_poll_minutes' => 15,
+        'fallback_poll_minutes' => (int) env('BOOKING_MAILBOX_POLL_MINUTES', 15),
         'event_sync_hours' => 6,
     ],
 ];

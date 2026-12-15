@@ -12,28 +12,47 @@ abstract final class AppConfig {
   // --- raw dart-defines -----------------------------------------------------
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    // iOS simulator default. Android emulator: http://10.0.2.2:8000/api/v1
-    defaultValue: 'http://localhost:8000/api/v1',
+    // Live server. Local dev: --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+    defaultValue: 'https://event-booking.welovegoogle.ai/api/v1',
   );
-  static const String _appName = String.fromEnvironment('APP_NAME', defaultValue: 'Booking Hub');
+  static const String _appName = String.fromEnvironment(
+    'APP_NAME',
+    defaultValue: 'SolutionBowl',
+  );
   static const bool _useMockApi = bool.fromEnvironment('USE_MOCK_API');
   static const bool _firebaseEnabled = bool.fromEnvironment('FIREBASE_ENABLED');
-  static const bool _googleSignInEnabled = bool.fromEnvironment('GOOGLE_SIGN_IN_ENABLED');
-  static const bool _appleSignInEnabled = bool.fromEnvironment('APPLE_SIGN_IN_ENABLED');
+  static const bool _googleSignInEnabled = bool.fromEnvironment(
+    'GOOGLE_SIGN_IN_ENABLED',
+  );
+  static const bool _appleSignInEnabled = bool.fromEnvironment(
+    'APPLE_SIGN_IN_ENABLED',
+  );
 
   /// OAuth *web* client id used as `serverClientId` so Google returns an
   /// `id_token` the backend can verify (POST /auth/social/google).
-  static const String googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
 
   /// iOS OAuth client id (optional if `GIDClientID` is set in Info.plist).
-  static const String googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+  static const String googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+  );
 
   /// Optional explicit Firebase options (used instead of google-services files).
-  static const String firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const String firebaseApiKey = String.fromEnvironment(
+    'FIREBASE_API_KEY',
+  );
   static const String firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
-  static const String firebaseMessagingSenderId = String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
-  static const String firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
-  static const String firebaseIosBundleId = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
+  static const String firebaseMessagingSenderId = String.fromEnvironment(
+    'FIREBASE_MESSAGING_SENDER_ID',
+  );
+  static const String firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+  );
+  static const String firebaseIosBundleId = String.fromEnvironment(
+    'FIREBASE_IOS_BUNDLE_ID',
+  );
 
   /// Custom URL scheme registered in AndroidManifest / Info.plist. The backend
   /// OAuth callback redirects to `bookinghub://oauth-complete?...` (CONTRACTS §4).
@@ -77,7 +96,7 @@ abstract final class AppConfig {
   /// Base URL including `/api/v1`, no trailing slash.
   static String get apiBaseUrl => _apiBaseUrlOverride ?? _apiBaseUrl;
 
-  /// Display name (branding). Default "Booking Hub".
+  /// Display name (branding). Default "SolutionBowl".
   static String get appName => _appName;
 
   /// When true, features register their Mock datasources (tests / UI dev ONLY).
@@ -85,10 +104,12 @@ abstract final class AppConfig {
   static bool get useMockApi => _useMockApiOverride ?? _useMockApi;
 
   /// Firebase (FCM) is initialised only when true.
-  static bool get firebaseEnabled => _firebaseEnabledOverride ?? _firebaseEnabled;
+  static bool get firebaseEnabled =>
+      _firebaseEnabledOverride ?? _firebaseEnabled;
 
   /// Google Sign-In button is shown only when true (no dead buttons).
-  static bool get googleSignInEnabled => _googleOverride ?? _googleSignInEnabled;
+  static bool get googleSignInEnabled =>
+      _googleOverride ?? _googleSignInEnabled;
 
   /// Apple Sign-In flag as configured.
   static bool get appleSignInEnabled => _appleOverride ?? _appleSignInEnabled;
@@ -96,9 +117,12 @@ abstract final class AppConfig {
   /// Apple Sign-In is offered only on iOS/macOS when enabled.
   static bool get appleSignInAvailable =>
       appleSignInEnabled &&
-      (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   /// Whether explicit Firebase options were provided via dart-define.
   static bool get hasFirebaseOptions =>
-      firebaseApiKey.isNotEmpty && firebaseAppId.isNotEmpty && firebaseProjectId.isNotEmpty;
+      firebaseApiKey.isNotEmpty &&
+      firebaseAppId.isNotEmpty &&
+      firebaseProjectId.isNotEmpty;
 }

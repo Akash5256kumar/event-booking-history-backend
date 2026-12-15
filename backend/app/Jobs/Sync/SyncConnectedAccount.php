@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Sync;
 
+use App\Data\EmailHistoryRange;
 use App\Models\ConnectedAccount;
 use App\Services\Accounts\AccountSyncService;
 use Illuminate\Bus\Queueable;
@@ -24,11 +25,19 @@ class SyncConnectedAccount implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public int $uniqueFor = 300;
 
-    public function __construct(public readonly int $accountId, public readonly string $trigger = 'manual') {}
+    public function __construct(
+        public readonly int $accountId,
+        public readonly string $trigger = 'manual',
+        public readonly ?EmailHistoryRange $history = null,
+    ) {}
 
     public function uniqueId(): string
     {
-        return (string) $this->accountId;
+        $history = $this->history ?? null;
+
+        return $history === null
+            ? (string) $this->accountId
+            : implode(':', [$this->accountId, 'history', $history->start->timestamp, $history->endExclusive->timestamp]);
     }
 
     /** @return list<int> */
@@ -46,7 +55,7 @@ class SyncConnectedAccount implements ShouldBeUniqueUntilProcessing, ShouldQueue
     {
         $account = ConnectedAccount::query()->with('credential')->find($this->accountId);
         if ($account !== null) {
-            $sync->sync($account, $this->trigger);
+            $sync->sync($account, $this->trigger, $this->history ?? null);
         }
     }
 }

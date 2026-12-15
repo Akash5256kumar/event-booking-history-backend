@@ -1,6 +1,9 @@
 import 'package:booking_hub/core/network/booking_api.dart';
+import 'package:booking_hub/core/storage/preferences_store.dart';
 import 'package:booking_hub/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedOutApi extends BookingApi {
   @override
@@ -47,12 +50,78 @@ class _BookingsApi extends BookingApi {
   };
 }
 
+class _EmailHistoryApi extends _BookingsApi {
+  Object? historyRequest;
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async {
+    if (path == '/connected-accounts') {
+      return {
+        'data': [
+          {
+            'id': 12,
+            'provider': 'gmail',
+            'email': 'asha@example.test',
+            'status': 'active',
+            'sync_enabled': true,
+          },
+        ],
+      };
+    }
+    if (path == '/connected-accounts/12/sync-history' && method == 'POST') {
+      historyRequest = data;
+      return {
+        'data': {'queued': true},
+      };
+    }
+    return super.request(path, method: method, data: data, query: query);
+  }
+}
+
+class _OnboardingApi extends _BookingsApi {
+  @override
+  Future<Json?> restore() async => {
+    ...?await super.restore(),
+    'onboarding_completed': false,
+  };
+}
+
 void main() {
+  testWidgets('shows the intro once before sign-in on first launch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = PreferencesStore(await SharedPreferences.getInstance());
+    await tester.pumpWidget(
+      BookingHub(api: _SignedOutApi(), preferences: preferences),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('All your bookings\n& events in one place'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to see your bookings'), findsOneWidget);
+    expect(preferences.introSeen, isTrue);
+  });
+
   testWidgets('opens sign-in and switches to registration', (tester) async {
     await tester.pumpWidget(BookingHub(api: _SignedOutApi()));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to see your bookings'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Create an account'));
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
     expect(find.text('Confirm password'), findsOneWidget);
@@ -66,11 +135,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hello, Asha Rao'), findsOneWidget);
 
-    await tester.tap(find.text('Bookings'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Bookings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delhi to Mumbai'));
     await tester.pumpAndSettle();
     expect(find.text('Booking details'), findsOneWidget);
     expect(find.text('FLOW42'), findsOneWidget);
+    expect(find.text('My Bookings'), findsNothing);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+  });
+
+  testWidgets('queues a history import from the mailbox card', (tester) async {
+    final api = _EmailHistoryApi();
+    await tester.pumpWidget(BookingHub(api: api));
+    await tester.pumpAndSettle();
+
+    final accounts = find.text('Accounts');
+    await tester.ensureVisible(accounts);
+    await tester.tap(accounts);
+    await tester.pumpAndSettle();
+
+    final history = find.text('Sync email history');
+    await tester.scrollUntilVisible(history, 200);
+    await tester.ensureVisible(history);
+    await tester.pumpAndSettle();
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(find.text('Custom date range'), findsOneWidget);
+    expect(find.text('Last 30 days'), findsOneWidget);
+    await tester.tap(find.text('Last 7 days'));
+    await tester.pumpAndSettle();
+
+    expect(api.historyRequest, {'period': 'last_7_days'});
+    expect(find.textContaining('History import queued'), findsOneWidget);
+  });
+
+  testWidgets('returns to the email step from onboarding accounts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(BookingHub(api: _OnboardingApi()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gmail and Outlook'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connect Gmail'), findsOneWidget);
+    expect(find.text('Connect Outlook'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish setup'), findsOneWidget);
   });
 }

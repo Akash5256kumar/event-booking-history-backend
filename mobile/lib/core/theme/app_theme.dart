@@ -8,13 +8,13 @@ import 'app_typography.dart';
 abstract final class AppTheme {
   static final ColorScheme _lightScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFF5940D0),
+        seedColor: const Color(0xFFD84800),
         brightness: Brightness.light,
       ).copyWith(
-        primary: const Color(0xFF5940D0),
+        primary: const Color(0xFFD84800),
         onPrimary: AppColors.white,
-        primaryContainer: const Color(0xFFECE7FF),
-        onPrimaryContainer: AppColors.indigo900,
+        primaryContainer: const Color(0xFFFFEDD8),
+        onPrimaryContainer: const Color(0xFF4C2109),
         secondary: const Color(0xFFB94B32),
         onSecondary: AppColors.white,
         secondaryContainer: const Color(0xFFFFE7DC),
@@ -36,12 +36,12 @@ abstract final class AppTheme {
 
   static final ColorScheme _darkScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFF5940D0),
+        seedColor: const Color(0xFFD84800),
         brightness: Brightness.dark,
       ).copyWith(
-        primary: AppColors.indigo300,
-        onPrimary: AppColors.indigo900,
-        primaryContainer: AppColors.indigo700,
+        primary: const Color(0xFFFFB77E),
+        onPrimary: const Color(0xFF371600),
+        primaryContainer: const Color(0xFF532900),
         onPrimaryContainer: AppColors.indigo50,
         secondary: AppColors.amber300,
         onSecondary: AppColors.slate900,
@@ -66,7 +66,7 @@ abstract final class AppTheme {
   static final ThemeData light = _build(
     _lightScheme,
     AppPalette.light,
-    const Color(0xFFF7F6FC),
+    const Color(0xFFFAF9F9),
   );
 
   /// Dark theme.
@@ -111,11 +111,14 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: AppTypography.title.copyWith(color: scheme.onSurface),
+        titleTextStyle: AppTypography.titleSmall.copyWith(
+          color: scheme.onSurface,
+        ),
       ),
       cardTheme: CardThemeData(
         color: scheme.surface,
-        elevation: 0,
+        elevation: 1,
+        shadowColor: const Color(0x190D1728),
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -180,20 +183,38 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadii.chip),
         ),
         side: BorderSide(color: scheme.outlineVariant),
-        labelStyle: AppTypography.labelSmall.copyWith(color: scheme.onSurface),
-        selectedColor: scheme.primaryContainer,
-        backgroundColor: scheme.surface,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => AppTypography.labelSmall.copyWith(
+            color: states.contains(WidgetState.selected)
+                ? scheme.onPrimary
+                : scheme.onSurface,
+          ),
+        ),
+        selectedColor: scheme.primary,
+        backgroundColor: scheme.surfaceContainerLow,
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 66,
+        height: 61,
         backgroundColor: scheme.surface,
         indicatorColor: scheme.primaryContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        labelTextStyle: WidgetStatePropertyAll(
-          AppTypography.labelSmall.copyWith(color: scheme.onSurface),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 23,
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurface,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => AppTypography.labelSmall.copyWith(
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurface,
+          ),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -212,7 +233,9 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.dialog),
         ),
-        titleTextStyle: AppTypography.title.copyWith(color: scheme.onSurface),
+        titleTextStyle: AppTypography.titleSmall.copyWith(
+          color: scheme.onSurface,
+        ),
         contentTextStyle: AppTypography.body.copyWith(color: scheme.onSurface),
       ),
       snackBarTheme: SnackBarThemeData(
