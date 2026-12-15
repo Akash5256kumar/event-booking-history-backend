@@ -35,7 +35,9 @@ class DashboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.watch<DashboardBloc>();
     final user = context.watch<AuthenticationBloc>().state.user;
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final scheme = theme.colorScheme;
     return RemoteView(
       state: bloc.state,
       retry: () => bloc.add(const LoadRemote()),
@@ -49,90 +51,60 @@ class DashboardPage extends StatelessWidget {
           children: [
             _Overview(name: (user?['name'] as String?) ?? 'there', next: next),
             const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth > 650 ? 4 : 2;
-                final width =
-                    (constraints.maxWidth - (columns - 1) * 10) / columns;
-                final scheme = Theme.of(context).colorScheme;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final item in [
-                      (
-                        'total',
-                        'Total bookings',
-                        'bookings/ticket',
-                        scheme.primary,
-                      ),
-                      (
-                        'upcoming',
-                        'Upcoming',
-                        'navigation/calendar',
-                        scheme.tertiary,
-                      ),
-                      (
-                        'active',
-                        'Active now',
-                        'status/confirmed',
-                        scheme.tertiary,
-                      ),
-                      ('past', 'Completed', 'status/completed', scheme.primary),
-                    ])
-                      SizedBox(
-                        width: width,
-                        child: _Metric(
-                          label: item.$2,
-                          value: (summary[item.$1] ?? 0).toString(),
-                          icon: item.$3,
-                          color: item.$4,
-                        ),
-                      ),
-                  ],
-                );
-              },
+            _DashboardGrid(
+              minColumnWidth: 162,
+              children: [
+                for (final item in [
+                  (
+                    'total',
+                    'Total bookings',
+                    'bookings/ticket',
+                    scheme.primary,
+                  ),
+                  (
+                    'upcoming',
+                    'Upcoming',
+                    'navigation/calendar',
+                    scheme.tertiary,
+                  ),
+                  ('active', 'Active now', 'status/confirmed', scheme.tertiary),
+                  ('past', 'Completed', 'status/completed', scheme.primary),
+                ])
+                  _Metric(
+                    label: item.$2,
+                    value: (summary[item.$1] ?? 0).toString(),
+                    icon: item.$3,
+                    color: item.$4,
+                  ),
+              ],
             ),
             const SizedBox(height: 24),
             Text('Quick actions', style: text.titleLarge),
-            const SizedBox(height: 10),
-            const IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _Shortcut(
-                      label: 'Bookings',
-                      icon: 'bookings/ticket',
-                      path: '/bookings',
-                    ),
-                  ),
-                  SizedBox(width: 7),
-                  Expanded(
-                    child: _Shortcut(
-                      label: 'Events',
-                      icon: 'navigation/events',
-                      path: '/events',
-                    ),
-                  ),
-                  SizedBox(width: 7),
-                  Expanded(
-                    child: _Shortcut(
-                      label: 'Accounts',
-                      icon: 'accounts/link',
-                      path: '/accounts',
-                    ),
-                  ),
-                  SizedBox(width: 7),
-                  Expanded(
-                    child: _Shortcut(
-                      label: 'Calendar',
-                      icon: 'navigation/calendar',
-                      path: '/calendar',
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 12),
+            const _DashboardGrid(
+              minColumnWidth: 76,
+              children: [
+                _Shortcut(
+                  label: 'Bookings',
+                  icon: 'bookings/ticket',
+                  path: '/bookings',
+                ),
+                _Shortcut(
+                  label: 'Events',
+                  icon: 'navigation/events',
+                  path: '/events',
+                ),
+                _Shortcut(
+                  label: 'Accounts',
+                  icon: 'accounts/link',
+                  path: '/accounts',
+                ),
+                _Shortcut(
+                  label: 'Calendar',
+                  icon: 'navigation/calendar',
+                  path: '/calendar',
+                ),
+              ],
             ),
             if (accounts.isNotEmpty) ...[
               const SizedBox(height: 24),
@@ -181,6 +153,46 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
+class _DashboardGrid extends StatelessWidget {
+  const _DashboardGrid({required this.minColumnWidth, required this.children});
+
+  final double minColumnWidth;
+  final List<Widget> children;
+  static const _gap = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            constraints.maxWidth >= 4 * minColumnWidth * textScale + 3 * _gap
+            ? 4
+            : 2;
+        return Column(
+          children: [
+            for (var start = 0; start < children.length; start += columns) ...[
+              if (start > 0) const SizedBox(height: _gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (offset, item)
+                        in children.skip(start).take(columns).indexed) ...[
+                      if (offset > 0) const SizedBox(width: _gap),
+                      Expanded(child: item),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _Overview extends StatelessWidget {
   const _Overview({required this.name, required this.next});
   final String name;
@@ -193,13 +205,13 @@ class _Overview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Hello, $name', style: theme.textTheme.titleLarge),
+        Text('Hello, $name', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 3),
         Text('Your travel & event overview', style: theme.textTheme.bodySmall),
         const SizedBox(height: 14),
         Material(
           clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(21),
           color: const Color(0xFF442D3A),
           child: InkWell(
             onTap: () => booking == null
@@ -226,7 +238,7 @@ class _Overview extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 49, 13, 14),
+                  padding: const EdgeInsets.fromLTRB(17, 52, 16, 17),
                   child: Row(
                     children: [
                       Expanded(
@@ -262,11 +274,11 @@ class _Overview extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       CircleAvatar(
-                        radius: 17,
+                        radius: 22,
                         backgroundColor: theme.colorScheme.primary,
                         child: HubSvgIcon(
                           'actions/arrow-right',
-                          size: 18,
+                          size: 23,
                           color: theme.colorScheme.onPrimary,
                         ),
                       ),
@@ -302,13 +314,14 @@ class _Metric extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            HubIcon.asset(icon, accent: color, size: 32),
+            HubIcon.asset(icon, accent: color, size: 40),
             const SizedBox(width: 9),
             Expanded(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(value, style: text.titleMedium),
+                  Text(value, style: text.titleLarge),
                   Text(label, style: text.bodySmall),
                 ],
               ),
@@ -340,15 +353,12 @@ class _Shortcut extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            HubIcon.asset(icon, size: 40),
+            HubIcon.asset(icon, size: 46),
             const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium,
             ),
           ],
         ),

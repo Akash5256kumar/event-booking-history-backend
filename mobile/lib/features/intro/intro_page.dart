@@ -111,7 +111,7 @@ class _IntroPageState extends State<IntroPage> {
   }
 }
 
-/// Page 1: brand, headline and the four things the app does.
+/// Page 1: an overview of the app's features.
 class _Overview extends StatelessWidget {
   const _Overview();
 
@@ -121,11 +121,6 @@ class _Overview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 16),
       children: [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: BrandMark(size: 96),
-        ),
-        const SizedBox(height: 28),
         Text(
           'All your bookings\n& events in one place',
           style: theme.textTheme.headlineLarge,
@@ -158,7 +153,7 @@ class _Overview extends StatelessWidget {
   }
 }
 
-/// Page 2: brand with the travel illustration and tagline.
+/// Page 2: the travel illustration and tagline.
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
@@ -168,8 +163,6 @@ class _Welcome extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
       children: [
-        const Center(child: BrandMark(size: 110)),
-        const SizedBox(height: 32),
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: const Image(

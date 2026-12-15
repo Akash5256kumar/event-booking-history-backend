@@ -30,8 +30,6 @@ class ConnectedAccountsPage extends StatelessWidget {
         final actions = context.read<AccountSyncBloc>();
         return Scaffold(
           appBar: AppBar(
-            title: const BrandMark(size: 32),
-            centerTitle: true,
             leading: BackButton(
               onPressed: () {
                 if (context.canPop()) {
@@ -314,7 +312,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                       onPressed: busy
                           ? null
                           : () => _importHistory(context, actions, id),
-                      icon: const HubSvgIcon('actions/clock', size: 18),
+                      icon: const HubSvgIcon('actions/clock', size: 21),
                       label: const Text('Sync email history'),
                     ),
                   OutlinedButton.icon(
@@ -329,7 +327,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                               );
                             }
                           },
-                    icon: const Icon(Icons.sync, size: 18),
+                    icon: const Icon(Icons.sync, size: 21),
                     label: const Text('Sync now'),
                   ),
                 ],

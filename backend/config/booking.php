@@ -13,6 +13,10 @@ return [
         'provider' => env('AI_PROVIDER', 'heuristic'),
         'api_key' => env('AI_API_KEY'),
         'model' => env('AI_MODEL', 'claude-opus-5-5'),
+        'openai' => [
+            'api_key' => env('OPENAI_API_KEY'),
+            'model' => env('OPENAI_MODEL', 'gpt-5-mini'),
+        ],
         'high_confidence' => (float) env('AI_HIGH_CONFIDENCE', 0.85),
         'medium_confidence' => (float) env('AI_MEDIUM_CONFIDENCE', 0.6),
         'max_input_chars' => 60000,

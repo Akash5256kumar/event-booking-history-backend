@@ -157,11 +157,10 @@ class _EventsPageState extends State<EventsPage> {
                   ],
                 ),
               ),
-              SizedBox(
-                height: 69,
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  scrollDirection: Axis.horizontal,
+              SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
                     for (final item in [
                       (null, 'All', Theme.of(context).colorScheme.primary),
@@ -187,22 +186,26 @@ class _EventsPageState extends State<EventsPage> {
                               setState(() => _category = item.$1);
                               load();
                             },
-                            child: SizedBox(
-                              width: 57,
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 72),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 9,
+                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   HubIcon.asset(
                                     _eventIcon(item.$1),
                                     accent: item.$3,
-                                    size: 33,
+                                    size: 42,
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
                                     item.$2,
                                     style: Theme.of(
                                       context,
-                                    ).textTheme.labelSmall,
+                                    ).textTheme.labelMedium,
                                   ),
                                 ],
                               ),
@@ -213,11 +216,10 @@ class _EventsPageState extends State<EventsPage> {
                   ],
                 ),
               ),
-              SizedBox(
-                height: 52,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(20, 3, 20, 0),
+                child: Row(
                   children: [
                     for (final section in {
                       'trending': 'Trending',
@@ -492,7 +494,7 @@ class EventDetailsPage extends StatelessWidget {
                     if (url != null && url.isNotEmpty)
                       FilledButton.icon(
                         onPressed: () => openWebLink(context, url),
-                        icon: const Icon(Icons.open_in_new, size: 16),
+                        icon: const Icon(Icons.open_in_new, size: 20),
                         label: const Text('Book Tickets'),
                       ),
                   ],
@@ -547,7 +549,7 @@ class _EventInfo extends StatelessWidget {
       dense: true,
       contentPadding: EdgeInsets.zero,
       leading: IconTheme.merge(
-        data: IconThemeData(size: 20, color: theme.colorScheme.primary),
+        data: IconThemeData(size: 24, color: theme.colorScheme.primary),
         child: icon,
       ),
       title: Text(title),

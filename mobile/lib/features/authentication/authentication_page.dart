@@ -51,7 +51,12 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _AuthHero(),
+                    const Image(
+                      image: AssetImage('assets/images/travel_onboarding.jpg'),
+                      height: 155,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       _register ? 'Create your account' : 'Welcome back',
@@ -262,24 +267,6 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
       }),
     );
   }
-}
-
-class _AuthHero extends StatelessWidget {
-  const _AuthHero();
-
-  @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      BrandMark(size: 94),
-      SizedBox(height: 8),
-      Image(
-        image: AssetImage('assets/images/travel_onboarding.jpg'),
-        height: 155,
-        fit: BoxFit.contain,
-        excludeFromSemantics: true,
-      ),
-    ],
-  );
 }
 
 class _ResetDialog extends StatefulWidget {

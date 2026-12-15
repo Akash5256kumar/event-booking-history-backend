@@ -50,11 +50,10 @@ class _BookingsPageState extends State<BookingsPage> {
     final state = context.watch<BookingBloc>().state;
     return Column(
       children: [
-        SizedBox(
-          height: 47,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
+        SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
               for (final filter in _filters.entries)
                 Padding(
@@ -317,16 +316,16 @@ class BookingCard extends StatelessWidget {
       dateLabel(booking['start_datetime']),
     ].join(' • ');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.only(bottom: 11),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/bookings/${booking['id']}'),
           child: Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                HubIcon.asset(icon, accent: mutedCategory, size: 39),
+                HubIcon.asset(icon, accent: mutedCategory, size: 46),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -365,7 +364,7 @@ class BookingCard extends StatelessWidget {
                     ),
                   )
                 else
-                  const HubSvgIcon('actions/chevron-right', size: 19),
+                  const HubSvgIcon('actions/chevron-right', size: 23),
               ],
             ),
           ),

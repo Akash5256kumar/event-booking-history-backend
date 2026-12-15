@@ -23,6 +23,7 @@ class BrandMark extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text.rich(
+                textScaler: TextScaler.noScaling,
                 TextSpan(
                   style: style,
                   children: const [
@@ -39,6 +40,7 @@ class BrandMark extends StatelessWidget {
               ),
               FittedBox(
                 child: Text.rich(
+                  textScaler: TextScaler.noScaling,
                   TextSpan(
                     style: TextStyle(
                       fontSize: size * .16,
@@ -78,7 +80,7 @@ class HubSvgIcon extends StatelessWidget {
     final iconTheme = IconTheme.of(context);
     final tint =
         color ?? iconTheme.color ?? Theme.of(context).colorScheme.onSurface;
-    final extent = size ?? iconTheme.size ?? 24;
+    final extent = size ?? iconTheme.size ?? 26;
     return SvgPicture.asset(
       'assets/icons/$asset.svg',
       width: extent,
@@ -90,10 +92,10 @@ class HubSvgIcon extends StatelessWidget {
 }
 
 class HubIcon extends StatelessWidget {
-  const HubIcon(this.icon, {this.accent, this.size = 44, super.key})
+  const HubIcon(this.icon, {this.accent, this.size = 46, super.key})
     : asset = null;
 
-  const HubIcon.asset(this.asset, {this.accent, this.size = 44, super.key})
+  const HubIcon.asset(this.asset, {this.accent, this.size = 46, super.key})
     : icon = null;
 
   final IconData? icon;
@@ -114,8 +116,8 @@ class HubIcon extends StatelessWidget {
       ),
       child: Center(
         child: asset != null
-            ? HubSvgIcon(asset!, color: color, size: size * .49)
-            : Icon(icon, color: color, size: size * .49),
+            ? HubSvgIcon(asset!, color: color, size: size * .58)
+            : Icon(icon, color: color, size: size * .58),
       ),
     );
   }
@@ -146,10 +148,10 @@ class HubPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (asset case final String path) ...[
-              HubSvgIcon(path, size: 13, color: color),
+              HubSvgIcon(path, size: 16, color: color),
               const SizedBox(width: 4),
             ] else if (icon != null) ...[
-              Icon(icon, size: 13, color: color),
+              Icon(icon, size: 16, color: color),
               const SizedBox(width: 4),
             ],
             Flexible(
@@ -188,7 +190,7 @@ class HubNotice extends StatelessWidget {
             Icon(
               error ? Icons.error_outline : Icons.check_circle_outline,
               color: color,
-              size: 19,
+              size: 23,
             ),
             const SizedBox(width: 10),
             Expanded(

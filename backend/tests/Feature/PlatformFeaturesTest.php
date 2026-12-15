@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\BookingExtractionInterface;
 use App\Data\EmailHistoryRange;
 use App\Integrations\Email\EmailProviderManager;
 use App\Integrations\Push\FcmClient;
@@ -13,6 +14,9 @@ use App\Models\IntegrationProvider;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Services\Accounts\ConnectedAccountRegistrar;
+use App\Services\Extraction\Exceptions\ExtractionFailedException;
+use App\Services\Extraction\Exceptions\RetryableExtractionException;
+use App\Services\Extraction\ExtractionSchema;
 use App\Services\Notifications\NotificationService;
 use App\Services\Notifications\PushPayloadBuilder;
 use Carbon\CarbonImmutable;
@@ -68,6 +72,89 @@ class PlatformFeaturesTest extends TestCase
         $other = User::factory()->create()->createToken('Other')->plainTextToken;
         $this->app['auth']->forgetGuards();
         $this->withToken($other)->getJson("/api/v1/documents/{$id}")->assertNotFound();
+    }
+
+    public function test_openai_extracts_an_uploaded_ticket_and_creates_the_booking(): void
+    {
+        config([
+            'booking.ai.provider' => 'openai',
+            'booking.ai.openai.api_key' => 'fake-openai-key',
+            'booking.ai.openai.model' => 'gpt-5-mini',
+            'booking.documents.disk' => 'local_private',
+        ]);
+        $disk = Storage::fake('local_private');
+        $disk->buildTemporaryUrlsUsing(fn ($path, $expires) => URL::temporarySignedRoute('storage.local_private', $expires, ['path' => $path]));
+        Http::preventStrayRequests();
+        $booking = [
+            ...ExtractionSchema::emptyBooking(),
+            'title' => 'Delhi to Mumbai',
+            'subcategory' => 'flight',
+            'category' => 'travel',
+            'provider' => 'Example Airlines',
+            'booking_reference' => 'OPEN42',
+            'timezone' => 'Asia/Kolkata',
+            'start_datetime' => now()->addDays(5)->toIso8601String(),
+        ];
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response([
+            'status' => 'completed',
+            'model' => 'gpt-5-mini-2025-08-07',
+            'output' => [
+                ['type' => 'reasoning'],
+                ['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode([
+                    'classification' => 'flight_confirmation',
+                    'is_booking' => true,
+                    'booking' => $booking,
+                    'confidence' => 0.97,
+                    'missing_fields' => [],
+                    'is_forwarded' => false,
+                    'original_sent_at' => null,
+                ], JSON_THROW_ON_ERROR)]]],
+            ],
+            'usage' => ['input_tokens' => 150, 'output_tokens' => 100],
+        ])]);
+
+        $owner = User::factory()->create();
+        $this->withToken($owner->createToken('Test')->plainTextToken)
+            ->postJson('/api/v1/documents/upload', ['file' => UploadedFile::fake()->image('ticket.png')])
+            ->assertCreated();
+
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer fake-openai-key')
+            && $request['model'] === 'gpt-5-mini'
+            && $request['store'] === false
+            && $request['text']['format']['strict'] === true
+            && $request['text']['format']['schema']['additionalProperties'] === false
+            && $request['input'][0]['content'][1]['type'] === 'input_image'
+            && str_starts_with($request['input'][0]['content'][1]['image_url'], 'data:image/png;base64,'));
+        $this->assertDatabaseHas('bookings', ['user_id' => $owner->id, 'booking_reference' => 'OPEN42']);
+        $this->assertDatabaseHas('extracted_data', [
+            'ai_provider' => 'openai', 'model' => 'gpt-5-mini-2025-08-07',
+            'status' => 'valid', 'input_tokens' => 150, 'output_tokens' => 100,
+        ]);
+    }
+
+    public function test_openai_distinguishes_quota_errors_from_refusals(): void
+    {
+        config(['booking.ai.provider' => 'openai', 'booking.ai.openai.api_key' => 'fake-openai-key']);
+        Http::preventStrayRequests();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push(['error' => ['code' => 'insufficient_quota']], 429)
+            ->push([
+                'status' => 'completed',
+                'output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'Test refusal']]]],
+            ]),
+        ]);
+        $extractor = app(BookingExtractionInterface::class);
+
+        try {
+            $extractor->extract(['text' => 'Sample booking']);
+            $this->fail('Expected a retryable OpenAI response.');
+        } catch (RetryableExtractionException $error) {
+            $this->assertStringContainsString('429', $error->getMessage());
+        }
+
+        $this->expectException(ExtractionFailedException::class);
+        $this->expectExceptionMessage('Extraction failed: refusal');
+        $extractor->extract(['text' => 'Sample booking']);
     }
 
     public function test_public_events_are_distinct_from_bookings_and_admin_actions_are_audited(): void

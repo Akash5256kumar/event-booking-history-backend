@@ -1,10 +1,16 @@
 import 'package:booking_hub/core/network/booking_api.dart';
 import 'package:booking_hub/core/storage/preferences_store.dart';
+import 'package:booking_hub/core/theme/app_theme.dart';
+import 'package:booking_hub/features/calendar/calendars_page.dart';
 import 'package:booking_hub/main.dart';
+import 'package:booking_hub/shared/hub_widgets.dart';
+import 'package:booking_hub/shared/remote_bloc.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedOutApi extends BookingApi {
@@ -17,6 +23,7 @@ class _BookingsApi extends BookingApi {
   Future<Json?> restore() async => {
     'id': 1,
     'name': 'Asha Rao',
+    'email': 'asha@example.test',
     'onboarding_completed': true,
   };
 
@@ -47,7 +54,21 @@ class _BookingsApi extends BookingApi {
       'meta': {'last_page': 1},
     },
     '/bookings/42' => {'data': booking},
-    '/events/upcoming' || '/connected-accounts' => {'data': []},
+    '/calendars' => {
+      'data': [
+        {
+          'id': 1,
+          'name': 'Primary calendar',
+          'email': 'long.calendar.address@example.test',
+          'status': 'active',
+        },
+        {'id': 2, 'name': 'Work calendar', 'status': 'active'},
+      ],
+    },
+    '/events/upcoming' ||
+    '/events/trending' ||
+    '/calendar' ||
+    '/connected-accounts' => {'data': []},
     _ => throw StateError('Unexpected request: $path'),
   };
 }
@@ -155,6 +176,7 @@ void main() {
       find.text('All your bookings\n& events in one place'),
       findsOneWidget,
     );
+    expect(find.byType(BrandMark), findsNothing);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
@@ -163,6 +185,7 @@ void main() {
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to see your bookings'), findsOneWidget);
+    expect(find.byType(BrandMark), findsNothing);
     expect(preferences.introSeen, isTrue);
   });
 
@@ -198,6 +221,91 @@ void main() {
     );
   });
 
+  testWidgets('main tabs fit a narrow phone with larger text', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(BookingHub(api: _BookingsApi()));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BrandMark), findsOneWidget);
+
+    for (final tab in ['Bookings', 'Events', 'Calendar', 'Profile']) {
+      await tester.tap(find.widgetWithText(NavigationDestination, tab));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$tab overflowed');
+      expect(
+        find.byType(BrandMark),
+        findsNothing,
+        reason: '$tab shows the logo',
+      );
+    }
+  });
+
+  testWidgets('connected calendars separates the notice, button and cards', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: BlocProvider(
+          create: (_) => CalendarsBloc(_BookingsApi())..add(const LoadRemote()),
+          child: const CalendarsPage(callback: 'success'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final notice = tester.getRect(find.byType(HubNotice));
+    final connect = tester.getRect(
+      find.byWidgetPredicate((w) => w is FilledButton),
+    );
+    final cards = find.byType(Card);
+    final primary = tester.getRect(cards.first);
+    final work = tester.getRect(cards.last);
+
+    expect(connect.top - notice.bottom, greaterThanOrEqualTo(12));
+    expect(primary.top - connect.bottom, greaterThanOrEqualTo(16));
+    expect(work.top - primary.bottom, greaterThanOrEqualTo(12));
+    expect(find.text('long.calendar.address@example.test'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('connected calendars can return after OAuth and from Calendar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(BookingHub(api: _BookingsApi()));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(NavigationBar)));
+
+    router.go('/oauth-complete?provider=google_calendar&status=success');
+    await tester.pumpAndSettle();
+    expect(find.text('Google Calendar connected.'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Your\ncalendar'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Connected calendars'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connected calendars'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Your\ncalendar'), findsOneWidget);
+  });
+
   testWidgets('queues a history import from the mailbox card', (tester) async {
     final api = _EmailHistoryApi();
     await tester.pumpWidget(BookingHub(api: api));
@@ -205,8 +313,10 @@ void main() {
 
     final accounts = find.text('Accounts');
     await tester.ensureVisible(accounts);
+    await tester.pumpAndSettle();
     await tester.tap(accounts);
     await tester.pumpAndSettle();
+    expect(find.byType(BrandMark), findsNothing);
 
     final history = find.text('Sync email history');
     await tester.scrollUntilVisible(history, 200);

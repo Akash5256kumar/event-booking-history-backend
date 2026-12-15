@@ -31,7 +31,7 @@ abstract final class AppSpacing {
 abstract final class AppRadii {
   static const double input = 12.0;
   static const double button = 12.0;
-  static const double card = 14.0;
+  static const double card = 16.0;
   static const double sheet = 20.0;
   static const double dialog = 20.0;
   static const double chip = 999.0;
@@ -43,12 +43,12 @@ abstract final class AppRadii {
 /// Fixed sizes (icons, tap targets, component heights).
 abstract final class AppSizes {
   static const double minTapTarget = 44.0;
-  static const double buttonHeight = 52.0;
+  static const double buttonHeight = 56.0;
   static const double inputHeight = 52.0;
   static const double iconXs = 14.0;
   static const double iconSm = 16.0;
   static const double iconMd = 20.0;
-  static const double iconLg = 24.0;
+  static const double iconLg = 26.0;
   static const double iconXl = 32.0;
   static const double iconHero = 56.0;
   static const double avatarSm = 32.0;

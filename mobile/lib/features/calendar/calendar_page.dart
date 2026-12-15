@@ -65,9 +65,12 @@ class _CalendarPageState extends State<CalendarPage> {
                   icon: const Icon(Icons.chevron_left),
                   tooltip: 'Previous month',
                 ),
-                Text(
-                  DateFormat.yMMMM().format(_month),
-                  style: Theme.of(context).textTheme.titleLarge,
+                Expanded(
+                  child: Text(
+                    DateFormat.yMMMM().format(_month),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 IconButton(
                   onPressed: () => changeMonth(1),
@@ -112,7 +115,14 @@ class _CalendarPageState extends State<CalendarPage> {
                                     'Sat',
                                   ])
                                     Expanded(
-                                      child: Center(child: Text(weekday)),
+                                      child: Center(
+                                        child: Text(
+                                          weekday,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelMedium,
+                                        ),
+                                      ),
                                     ),
                                 ],
                               ),

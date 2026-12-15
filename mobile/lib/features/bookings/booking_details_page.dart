@@ -286,7 +286,7 @@ class _BookingAction extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        HubIcon.asset(icon, size: 33),
+        HubIcon.asset(icon, size: 42),
         const SizedBox(height: 4),
         Text(title, style: Theme.of(context).textTheme.labelSmall),
       ],

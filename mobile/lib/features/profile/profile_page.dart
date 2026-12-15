@@ -107,7 +107,7 @@ class ProfilePage extends StatelessWidget {
                   ),
                   child: IconButton(
                     onPressed: () => _edit(context, user),
-                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
                     tooltip: 'Edit profile',
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints.tightFor(
@@ -142,25 +142,25 @@ class ProfilePage extends StatelessWidget {
           (
             'Connected Accounts',
             'Manage Gmail and Outlook',
-            HubIcon.asset('accounts/link', size: 40),
+            HubIcon.asset('accounts/link', size: 46),
             '/accounts',
           ),
           (
             'My Preferences',
             'Interests, city and appearance',
-            HubIcon.asset('actions/settings', size: 40),
+            HubIcon.asset('actions/settings', size: 46),
             '/settings',
           ),
           (
             'Notifications',
             'Reminders and alerts',
-            HubIcon.asset('actions/notification', size: 40),
+            HubIcon.asset('actions/notification', size: 46),
             '/notifications',
           ),
           (
             'Documents',
             'Manage your booking files',
-            HubIcon(Icons.folder_outlined, size: 40),
+            HubIcon(Icons.folder_outlined, size: 46),
             '/documents',
           ),
         ])
@@ -177,7 +177,7 @@ class ProfilePage extends StatelessWidget {
             child: ExpansionTile(
               shape: const Border(),
               collapsedShape: const Border(),
-              leading: const HubIcon(Icons.verified_user_outlined, size: 40),
+              leading: const HubIcon(Icons.verified_user_outlined, size: 46),
               title: Text('Privacy & Data', style: theme.textTheme.titleSmall),
               subtitle: Text(
                 'Manage your account data',
@@ -202,7 +202,7 @@ class ProfilePage extends StatelessWidget {
               horizontal: 12,
               vertical: 5,
             ),
-            leading: const HubIcon(Icons.info_outline, size: 40),
+            leading: const HubIcon(Icons.info_outline, size: 46),
             title: Text(
               'About SolutionBowl',
               style: theme.textTheme.titleSmall,
@@ -514,14 +514,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-        leading: _step > 0
-            ? BackButton(onPressed: () => setState(() => _step--))
-            : null,
-        title: const BrandMark(size: 32),
-      ),
+      appBar: _step == 0
+          ? null
+          : AppBar(
+              leading: BackButton(onPressed: () => setState(() => _step--)),
+            ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),

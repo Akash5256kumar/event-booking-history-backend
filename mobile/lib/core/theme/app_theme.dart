@@ -103,6 +103,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: scaffold,
       fontFamily: AppTypography.fontFamily,
       textTheme: textTheme,
+      iconTheme: const IconThemeData(size: AppSizes.iconLg),
       extensions: [palette],
       appBarTheme: AppBarTheme(
         backgroundColor: scaffold,
@@ -111,6 +112,15 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
+        toolbarHeight: 64,
+        iconTheme: IconThemeData(
+          size: AppSizes.iconLg,
+          color: scheme.onSurface,
+        ),
+        actionsIconTheme: IconThemeData(
+          size: AppSizes.iconLg,
+          color: scheme.onSurface,
+        ),
         titleTextStyle: AppTypography.titleSmall.copyWith(
           color: scheme.onSurface,
         ),
@@ -173,6 +183,8 @@ abstract final class AppTheme {
           ),
         ),
         hintStyle: AppTypography.body.copyWith(color: palette.mutedText),
+        prefixIconColor: scheme.onSurfaceVariant,
+        suffixIconColor: scheme.onSurfaceVariant,
         helperStyle: AppTypography.caption.copyWith(color: palette.mutedText),
         errorStyle: AppTypography.caption.copyWith(color: scheme.error),
         errorMaxLines: 3,
@@ -196,14 +208,14 @@ abstract final class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 61,
+        height: 72,
         backgroundColor: scheme.surface,
         indicatorColor: scheme.primaryContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 23,
+            size: 27,
             color: states.contains(WidgetState.selected)
                 ? scheme.primary
                 : scheme.onSurface,

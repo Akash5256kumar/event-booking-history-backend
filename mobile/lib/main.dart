@@ -346,8 +346,9 @@ class _Navigation extends StatelessWidget {
       appBar: isDetail
           ? null
           : AppBar(
-              title: const BrandMark(size: 32),
-              centerTitle: true,
+              title: selected == 0 ? const BrandMark(size: 42) : null,
+              centerTitle: false,
+              titleSpacing: selected == 0 ? 20 : null,
               actions: [
                 if (selected == 3)
                   IconButton(
@@ -441,8 +442,6 @@ class _Splash extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const BrandMark(size: 104),
-                  const SizedBox(height: 32),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: const Image(

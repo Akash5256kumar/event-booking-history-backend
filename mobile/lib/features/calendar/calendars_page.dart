@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
@@ -17,8 +20,19 @@ class CalendarsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<CalendarsBloc>();
+    final theme = Theme.of(context);
+    final calendars = bloc.state.rows;
     return Scaffold(
       appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/calendar');
+            }
+          },
+        ),
         title: const Text('Connected calendars'),
         actions: [
           IconButton(
@@ -32,14 +46,22 @@ class CalendarsPage extends StatelessWidget {
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
         child: () => ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.x5,
+            AppSpacing.x3,
+            AppSpacing.x5,
+            AppSpacing.x6,
+          ),
           children: [
-            if (callback != null)
-              Text(
+            if (callback != null) ...[
+              HubNotice(
                 callback == 'success'
                     ? 'Google Calendar connected.'
                     : 'Google Calendar authorization could not be completed.',
+                error: callback != 'success',
               ),
+              const SizedBox(height: AppSpacing.x3),
+            ],
             FilledButton.tonalIcon(
               onPressed: () => perform(context, () async {
                 final result = await bloc.api.object(
@@ -56,19 +78,48 @@ class CalendarsPage extends StatelessWidget {
               icon: const Icon(Icons.calendar_month_outlined),
               label: const Text('Connect Google Calendar'),
             ),
-            for (final calendar in bloc.state.rows)
+            if (calendars.isNotEmpty) const SizedBox(height: AppSpacing.x4),
+            for (final (index, calendar) in calendars.indexed) ...[
+              if (index > 0) const SizedBox(height: AppSpacing.listGap),
               Card(
                 child: ListTile(
-                  title: Text(calendar['name'] as String? ?? 'Google Calendar'),
-                  subtitle: Text(
-                    [
-                      calendar['email'],
-                      label(calendar['status']),
-                      if (calendar['last_synced_at'] != null)
-                        dateLabel(calendar['last_synced_at']),
-                    ].whereType<String>().join(' • '),
+                  contentPadding: AppSpacing.card,
+                  title: Text(
+                    calendar['name'] as String? ?? 'Google Calendar',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.x1),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (calendar['email'] case final String email) ...[
+                          Text(email, style: theme.textTheme.bodySmall),
+                          const SizedBox(height: AppSpacing.x2),
+                        ],
+                        Wrap(
+                          spacing: AppSpacing.x2,
+                          runSpacing: AppSpacing.x1,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            HubPill(
+                              label(calendar['status']),
+                              accent: calendar['status'] == 'active'
+                                  ? theme.colorScheme.tertiary
+                                  : null,
+                            ),
+                            if (calendar['last_synced_at'] != null)
+                              Text(
+                                dateLabel(calendar['last_synced_at']),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   trailing: PopupMenuButton<String>(
+                    tooltip: 'Calendar actions',
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'sync', child: Text('Sync now')),
                       PopupMenuItem(
@@ -81,6 +132,7 @@ class CalendarsPage extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ),
