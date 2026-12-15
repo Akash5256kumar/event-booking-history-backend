@@ -31,6 +31,9 @@ class BookingApi {
   final Dio _dio;
   String? _token;
   String? _pushToken;
+  Future<void> _deviceOperation = Future<void>.value();
+
+  String get _pushTokenKey => 'booking_hub_push_token:${_dio.options.baseUrl}';
 
   Future<Json?> restore() async {
     _token = await _storage.read(key: _sessionKey);
@@ -56,25 +59,42 @@ class BookingApi {
     return data['user'] as Json;
   }
 
-  Future<void> registerPushToken(String token, String platform) async {
-    await request(
-      '/devices',
-      method: 'POST',
-      data: {'fcm_token': token, 'platform': platform},
-    );
-    _pushToken = token;
-  }
+  Future<void> registerPushToken(String token, String platform) =>
+      _deviceOperationInOrder(() async {
+        if (_token == null) return;
+        await request(
+          '/devices',
+          method: 'POST',
+          data: {'fcm_token': token, 'platform': platform},
+        );
+        _pushToken = token;
+        await _storage.write(key: _pushTokenKey, value: token);
+      });
 
-  Future<void> unregisterPushToken() async {
-    final token = _pushToken;
-    if (token == null) return;
-    await request('/devices', method: 'DELETE', data: {'fcm_token': token});
-    _pushToken = null;
+  Future<void> endSession() => _deviceOperationInOrder(() async {
+    try {
+      final token = _pushToken ?? await _storage.read(key: _pushTokenKey);
+      if (token != null) {
+        await request('/devices', method: 'DELETE', data: {'fcm_token': token});
+      }
+      await request('/auth/logout', method: 'POST');
+    } on ApiFailure catch (error) {
+      if (error.status != 401) rethrow;
+    }
+    await clear();
+  });
+
+  Future<void> _deviceOperationInOrder(Future<void> Function() operation) {
+    final next = _deviceOperation.then((_) => operation());
+    _deviceOperation = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
   }
 
   Future<void> clear() async {
     _token = null;
+    _pushToken = null;
     await _storage.delete(key: _sessionKey);
+    await _storage.delete(key: _pushTokenKey);
   }
 
   Future<Json> object(

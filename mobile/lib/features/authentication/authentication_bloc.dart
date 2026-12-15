@@ -49,13 +49,7 @@ class AuthenticationBloc
               ),
             );
           case EndSession():
-            try {
-              await api.unregisterPushToken();
-              await api.request('/auth/logout', method: 'POST');
-            } on ApiFailure catch (error) {
-              if (error.status != 401) rethrow;
-            }
-            await api.clear();
+            await api.endSession();
             emit(const AuthenticationState());
           case ReplaceUser():
             break;

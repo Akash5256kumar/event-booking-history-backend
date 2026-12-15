@@ -1,7 +1,9 @@
 import 'package:booking_hub/core/network/booking_api.dart';
 import 'package:booking_hub/core/storage/preferences_store.dart';
 import 'package:booking_hub/main.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,6 +94,54 @@ class _OnboardingApi extends _BookingsApi {
 }
 
 void main() {
+  test(
+    'sign-out unregisters the saved notification token after restart',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final requests = <RequestOptions>[];
+      final dio = Dio(BaseOptions(baseUrl: 'https://booking.example.test'));
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            requests.add(request);
+            final data = switch (request.path) {
+              '/auth/login' => {
+                'token': 'test-session',
+                'user': {'id': 1},
+              },
+              '/auth/me' => {'id': 1},
+              _ => null,
+            };
+            handler.resolve(
+              Response(requestOptions: request, data: {'data': data}),
+            );
+          },
+        ),
+      );
+
+      final firstRun = BookingApi(dio: dio);
+      await firstRun.startSession('/auth/login', {});
+      await firstRun.registerPushToken('example-notification-token', 'android');
+
+      final restarted = BookingApi(dio: dio);
+      await restarted.restore();
+      await restarted.endSession();
+
+      final deviceRequests = requests.where(
+        (request) => request.path == '/devices',
+      );
+      expect(deviceRequests.map((request) => request.method), [
+        'POST',
+        'DELETE',
+      ]);
+      expect(deviceRequests.last.data, {
+        'fcm_token': 'example-notification-token',
+      });
+      expect(requests.last.path, '/auth/logout');
+      expect(await BookingApi(dio: dio).restore(), isNull);
+    },
+  );
+
   testWidgets('shows the intro once before sign-in on first launch', (
     tester,
   ) async {

@@ -31,7 +31,7 @@ class PushPayloadBuilder
             'data' => $data,
             'android' => [
                 'priority' => 'high',
-                'notification' => ['channel_id' => 'booking_updates', 'tag' => $data['type']],
+                'notification' => ['channel_id' => 'booking_updates', 'tag' => 'booking-notification-'.$notification->id],
             ],
             'apns' => [
                 'headers' => ['apns-priority' => '10'],

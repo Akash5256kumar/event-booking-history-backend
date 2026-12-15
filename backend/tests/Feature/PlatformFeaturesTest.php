@@ -4,15 +4,21 @@ namespace Tests\Feature;
 
 use App\Data\EmailHistoryRange;
 use App\Integrations\Email\EmailProviderManager;
+use App\Integrations\Push\FcmClient;
+use App\Jobs\Notifications\SendPushNotification;
 use App\Jobs\Sync\SyncConnectedAccount;
 use App\Jobs\SyncGoogleCalendar;
 use App\Models\ConnectedAccount;
 use App\Models\IntegrationProvider;
 use App\Models\User;
+use App\Models\UserDevice;
 use App\Services\Accounts\ConnectedAccountRegistrar;
+use App\Services\Notifications\NotificationService;
+use App\Services\Notifications\PushPayloadBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -220,6 +226,60 @@ class PlatformFeaturesTest extends TestCase
         parse_str((string) parse_url($requests[2], PHP_URL_QUERY), $outlookQuery);
         $this->assertSame('receivedDateTime ge 2026-11-14T18:30:00Z and receivedDateTime lt 2026-11-15T18:30:00Z', $outlookQuery['$filter']);
         $this->assertSame($outlookUrl.'?$skip=200', $requests[3]);
+    }
+
+    public function test_push_delivery_targets_registered_user_devices_and_skips_delivered_tokens(): void
+    {
+        config([
+            'services.firebase.project_id' => 'test-project',
+            'services.firebase.credentials' => json_encode([
+                'client_email' => 'test@example.test',
+                'private_key' => 'unused-test-value',
+            ], JSON_THROW_ON_ERROR),
+        ]);
+        Cache::put(FcmClient::TOKEN_CACHE_KEY, 'fake-access-token', 60);
+        Queue::fake();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://fcm.googleapis.com/v1/projects/test-project/messages:send' => fn ($request) => match ($request['message']['token']) {
+                'valid-owner-token' => Http::response(['name' => 'projects/test-project/messages/test']),
+                'expired-owner-token' => Http::response(['error' => [
+                    'status' => 'NOT_FOUND',
+                    'details' => [['errorCode' => 'UNREGISTERED']],
+                ]], 404),
+            },
+        ]);
+
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $this->withToken($owner->createToken('Device')->plainTextToken);
+        foreach (['valid-owner-token', 'expired-owner-token'] as $token) {
+            $this->postJson('/api/v1/devices', ['fcm_token' => $token, 'platform' => 'android'])->assertOk();
+        }
+        $other->devices()->create([
+            'fcm_token' => 'other-user-token',
+            'token_hash' => UserDevice::hashToken('other-user-token'),
+            'platform' => 'ios',
+            'last_seen_at' => now(),
+        ]);
+
+        $notification = app(NotificationService::class)->send(
+            $owner, 'booking_detected', 'Booking detected', data: ['route' => '/bookings/42'],
+        );
+        $job = new SendPushNotification($notification->id);
+        $fcm = app(FcmClient::class);
+        $payloads = app(PushPayloadBuilder::class);
+        $job->handle($fcm, $payloads);
+        $job->handle($fcm, $payloads);
+
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn ($request) => $request['message']['token'] === 'other-user-token');
+        Http::assertSent(fn ($request) => $request['message']['token'] === 'valid-owner-token'
+            && $request['message']['data']['route'] === '/bookings/42'
+            && $request['message']['android']['notification']['channel_id'] === 'booking_updates'
+            && $request['message']['android']['notification']['tag'] === 'booking-notification-'.$notification->id);
+        $this->assertDatabaseHas('notification_logs', ['notification_id' => $notification->id, 'status' => 'sent']);
+        $this->assertDatabaseMissing('user_devices', ['token_hash' => UserDevice::hashToken('expired-owner-token')]);
     }
 
     private function lastMailCode(): string

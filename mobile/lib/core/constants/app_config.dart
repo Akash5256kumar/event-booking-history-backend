@@ -20,7 +20,10 @@ abstract final class AppConfig {
     defaultValue: 'SolutionBowl',
   );
   static const bool _useMockApi = bool.fromEnvironment('USE_MOCK_API');
-  static const bool _firebaseEnabled = bool.fromEnvironment('FIREBASE_ENABLED');
+  static const bool _firebaseEnabled = bool.fromEnvironment(
+    'FIREBASE_ENABLED',
+    defaultValue: true,
+  );
   static const bool _googleSignInEnabled = bool.fromEnvironment(
     'GOOGLE_SIGN_IN_ENABLED',
   );
@@ -103,7 +106,7 @@ abstract final class AppConfig {
   /// Production builds must leave this false — never ship static data as the backend.
   static bool get useMockApi => _useMockApiOverride ?? _useMockApi;
 
-  /// Firebase (FCM) is initialised only when true.
+  /// Whether to initialize push when Firebase configuration is available.
   static bool get firebaseEnabled =>
       _firebaseEnabledOverride ?? _firebaseEnabled;
 

@@ -11,6 +11,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 /**
  * Delivers one in-app notification to every device of its user via FCM and writes a
@@ -28,6 +29,11 @@ class SendPushNotification implements ShouldQueue
     public function __construct(public readonly int $notificationId)
     {
         $this->onQueue('high');
+    }
+
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping((string) $this->notificationId))->releaseAfter(20)->expireAfter(180)];
     }
 
     public function handle(FcmClient $fcm, PushPayloadBuilder $builder): void
@@ -61,7 +67,8 @@ class SendPushNotification implements ShouldQueue
             }
             $this->log($notification, $result->unregistered ? null : $device, 'failed', error: $result->error);
             if ($result->unregistered) {
-                $device->delete();
+                UserDevice::query()->whereKey($device->id)->where('user_id', $notification->user_id)
+                    ->where('token_hash', $device->token_hash)->delete();
             } elseif ($result->retryable) {
                 $retry = true;
             }
