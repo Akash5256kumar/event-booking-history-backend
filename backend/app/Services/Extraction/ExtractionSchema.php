@@ -28,14 +28,18 @@ final class ExtractionSchema
         'title', 'category', 'subcategory', 'provider', 'booking_reference', 'booking_date',
         'start_datetime', 'end_datetime', 'timezone', 'location', 'destination', 'venue', 'address',
         'price', 'currency', 'payment_status', 'source_status', 'ticket_url', 'provider_url',
-        'passengers', 'seat', 'travel_class', 'change_summary',
+        'passengers', 'seat', 'travel_class', 'billing_cycle', 'change_summary',
     ];
+
+    /** Recurring billing periods for subscriptions. */
+    public const BILLING_CYCLES = ['weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly'];
 
     /** Classifications that describe something the user actually booked. */
     public const BOOKING_CLASSIFICATIONS = [
         'booking_confirmation', 'ticket_confirmation', 'hotel_reservation', 'flight_confirmation',
         'train_reservation', 'bus_reservation', 'event_registration', 'restaurant_reservation',
         'appointment', 'booking_cancellation', 'booking_modification', 'refund_notification', 'payment_receipt',
+        'subscription_confirmation',
     ];
 
     /** Never bookings, whatever the content claims (spec §13). */
@@ -74,6 +78,7 @@ final class ExtractionSchema
                 'passengers' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'seat' => $nullableString,
                 'travel_class' => $nullableString,
+                'billing_cycle' => $nullableEnum(self::BILLING_CYCLES),
                 'change_summary' => $nullableString + ['description' => 'For modifications/cancellations: what changed, one sentence.'],
             ],
         ];

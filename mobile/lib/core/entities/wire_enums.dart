@@ -31,6 +31,7 @@ enum BookingCategory {
   entertainment('entertainment'),
   sports('sports'),
   professional('professional'),
+  subscription('subscription'),
   other('other');
 
   const BookingCategory(this.wire);
@@ -69,6 +70,10 @@ enum BookingSubcategory {
   restaurant('restaurant'),
   appointment('appointment'),
   educationalEvent('educational_event'),
+  streaming('streaming'),
+  software('software'),
+  membership('membership'),
+  otherSubscription('other_subscription'),
   other('other');
 
   const BookingSubcategory(this.wire);
@@ -279,6 +284,7 @@ enum EventStatus {
 enum EventSourceProvider {
   ticketmaster('ticketmaster'),
   predicthq('predicthq'),
+  allevents('allevents'),
   manual('manual');
 
   const EventSourceProvider(this.wire);

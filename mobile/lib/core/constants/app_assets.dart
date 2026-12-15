@@ -3,6 +3,6 @@
 abstract final class AppAssets {
   static const String _images = 'assets/images';
 
-  /// App logo (splash, auth header, about).
+  /// Original SolutionBowl logo for the Home header.
   static const String logo = '$_images/logo.png';
 }

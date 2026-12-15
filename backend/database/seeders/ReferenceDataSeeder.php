@@ -17,6 +17,7 @@ class ReferenceDataSeeder extends Seeder
             ['key' => 'google_calendar', 'name' => 'Google Calendar', 'type' => 'calendar', 'configured' => filled(config('services.google.client_id'))],
             ['key' => 'ticketmaster', 'name' => 'Ticketmaster Discovery', 'type' => 'events', 'configured' => filled(config('services.ticketmaster.api_key'))],
             ['key' => 'predicthq', 'name' => 'PredictHQ', 'type' => 'events', 'configured' => filled(config('services.predicthq.access_token'))],
+            ['key' => 'allevents', 'name' => 'AllEvents', 'type' => 'events', 'configured' => filled(config('services.allevents.api_key'))],
             ['key' => 'manual', 'name' => 'Organizer / Admin', 'type' => 'events', 'configured' => true],
         ];
         foreach ($providers as $p) {

@@ -12,6 +12,7 @@ class EventProviderRegistry
     public const PROVIDERS = [
         'ticketmaster' => TicketmasterConnector::class,
         'predicthq' => PredictHQConnector::class,
+        'allevents' => AllEventsConnector::class,
         'manual' => ManualEventProvider::class,
     ];
 

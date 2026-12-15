@@ -2,7 +2,9 @@
 
 namespace App\Services\Calendar;
 
+use App\Events\Accounts\AccountReauthRequired;
 use App\Models\CalendarEvent;
+use App\Models\ConnectedAccount;
 use App\Models\ConnectedCalendar;
 use App\Support\ApiException;
 use Carbon\CarbonImmutable;
@@ -21,7 +23,7 @@ class GoogleCalendarSync
         }
         if ($credential->isExpired()) {
             if (! $credential->refresh_token) {
-                $account->update(['status' => 'reauth_required', 'sync_enabled' => false]);
+                $this->requireReauth($account, 'missing_refresh_token');
 
                 return;
             }
@@ -30,7 +32,7 @@ class GoogleCalendarSync
                 'client_secret' => config('services.google.client_secret'), 'refresh_token' => $credential->refresh_token,
             ]);
             if ($response->json('error') === 'invalid_grant') {
-                $account->update(['status' => 'reauth_required', 'sync_enabled' => false]);
+                $this->requireReauth($account, 'invalid_grant');
 
                 return;
             }
@@ -89,5 +91,12 @@ class GoogleCalendarSync
             'all_day' => isset($event['start']['date']), 'location' => isset($event['location']) ? mb_substr($event['location'], 0, 500) : null,
             'status' => $event['status'] ?? 'confirmed', 'etag' => $event['etag'] ?? null,
         ];
+    }
+
+    /** Stops syncing and tells the user to reconnect (same alert as Gmail / Outlook). */
+    private function requireReauth(ConnectedAccount $account, string $reason): void
+    {
+        $account->update(['status' => 'reauth_required', 'sync_enabled' => false]);
+        AccountReauthRequired::dispatch($account, $reason);
     }
 }

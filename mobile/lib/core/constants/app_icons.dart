@@ -51,7 +51,8 @@ abstract final class AppIcons {
   static const IconData logout = Icons.logout_rounded;
   static const IconData settings = Icons.settings_outlined;
   static const IconData notifications = Icons.notifications_none_rounded;
-  static const IconData notificationsActive = Icons.notifications_active_outlined;
+  static const IconData notificationsActive =
+      Icons.notifications_active_outlined;
   static const IconData reminder = Icons.alarm_rounded;
   static const IconData agenda = Icons.view_agenda_outlined;
   static const IconData month = Icons.calendar_view_month_rounded;
@@ -120,22 +121,25 @@ abstract final class AppIcons {
   static const IconData apple = Icons.apple_rounded;
 
   /// Badge icon for an email provider.
-  static IconData accountProvider(AccountProvider provider) => switch (provider) {
-    AccountProvider.gmail => gmail,
-    AccountProvider.outlook => outlook,
-  };
+  static IconData accountProvider(AccountProvider provider) =>
+      switch (provider) {
+        AccountProvider.gmail => gmail,
+        AccountProvider.outlook => outlook,
+      };
 
   // --- Domain mappings ------------------------------------------------------------
 
   /// Booking category icon.
-  static IconData bookingCategory(BookingCategory category) => switch (category) {
-    BookingCategory.travel => Icons.flight_takeoff_rounded,
-    BookingCategory.accommodation => Icons.hotel_rounded,
-    BookingCategory.entertainment => Icons.theaters_rounded,
-    BookingCategory.sports => Icons.sports_cricket_rounded,
-    BookingCategory.professional => Icons.business_center_rounded,
-    BookingCategory.other => Icons.bookmark_outline_rounded,
-  };
+  static IconData bookingCategory(BookingCategory category) =>
+      switch (category) {
+        BookingCategory.travel => Icons.flight_takeoff_rounded,
+        BookingCategory.accommodation => Icons.hotel_rounded,
+        BookingCategory.entertainment => Icons.theaters_rounded,
+        BookingCategory.sports => Icons.sports_cricket_rounded,
+        BookingCategory.professional => Icons.business_center_rounded,
+        BookingCategory.subscription => Icons.autorenew_rounded,
+        BookingCategory.other => Icons.bookmark_outline_rounded,
+      };
 
   /// Booking subcategory icon.
   static IconData bookingSubcategory(BookingSubcategory sub) => switch (sub) {
@@ -163,17 +167,22 @@ abstract final class AppIcons {
     BookingSubcategory.restaurant => Icons.restaurant_rounded,
     BookingSubcategory.appointment => Icons.event_available_rounded,
     BookingSubcategory.educationalEvent => Icons.school_rounded,
+    BookingSubcategory.streaming => Icons.live_tv_rounded,
+    BookingSubcategory.software => Icons.apps_rounded,
+    BookingSubcategory.membership => Icons.card_membership_rounded,
+    BookingSubcategory.otherSubscription => Icons.autorenew_rounded,
     BookingSubcategory.other => Icons.bookmark_outline_rounded,
   };
 
   /// Booking timeline icon.
-  static IconData bookingTimeline(BookingTimeline timeline) => switch (timeline) {
-    BookingTimeline.upcoming => upcoming,
-    BookingTimeline.live => live,
-    BookingTimeline.past => past,
-    BookingTimeline.cancelled => Icons.cancel_outlined,
-    BookingTimeline.unscheduled => Icons.event_busy_outlined,
-  };
+  static IconData bookingTimeline(BookingTimeline timeline) =>
+      switch (timeline) {
+        BookingTimeline.upcoming => upcoming,
+        BookingTimeline.live => live,
+        BookingTimeline.past => past,
+        BookingTimeline.cancelled => Icons.cancel_outlined,
+        BookingTimeline.unscheduled => Icons.event_busy_outlined,
+      };
 
   /// Booking status icon.
   static IconData bookingStatus(BookingStatus status) => switch (status) {
@@ -194,7 +203,8 @@ abstract final class AppIcons {
   static IconData paymentStatus(PaymentStatus status) => switch (status) {
     PaymentStatus.paid => Icons.paid_outlined,
     PaymentStatus.pending => pending,
-    PaymentStatus.refunded || PaymentStatus.partiallyRefunded => Icons.currency_exchange_rounded,
+    PaymentStatus.refunded ||
+    PaymentStatus.partiallyRefunded => Icons.currency_exchange_rounded,
     PaymentStatus.failed => error,
     PaymentStatus.unknown => help,
   };
@@ -234,13 +244,14 @@ abstract final class AppIcons {
   };
 
   /// Document processing status icon.
-  static IconData documentStatus(DocumentProcessingStatus status) => switch (status) {
-    DocumentProcessingStatus.uploaded => Icons.cloud_upload_outlined,
-    DocumentProcessingStatus.processing => Icons.autorenew_rounded,
-    DocumentProcessingStatus.processed => Icons.task_alt_rounded,
-    DocumentProcessingStatus.needsReview => Icons.rate_review_outlined,
-    DocumentProcessingStatus.failed => error,
-  };
+  static IconData documentStatus(DocumentProcessingStatus status) =>
+      switch (status) {
+        DocumentProcessingStatus.uploaded => Icons.cloud_upload_outlined,
+        DocumentProcessingStatus.processing => Icons.autorenew_rounded,
+        DocumentProcessingStatus.processed => Icons.task_alt_rounded,
+        DocumentProcessingStatus.needsReview => Icons.rate_review_outlined,
+        DocumentProcessingStatus.failed => error,
+      };
 
   /// Event status icon.
   static IconData eventStatus(EventStatus status) => switch (status) {
@@ -252,11 +263,13 @@ abstract final class AppIcons {
   };
 
   /// Event source icon.
-  static IconData eventSource(EventSourceProvider provider) => switch (provider) {
-    EventSourceProvider.ticketmaster => Icons.local_activity_outlined,
-    EventSourceProvider.predicthq => Icons.insights_rounded,
-    EventSourceProvider.manual => Icons.edit_note_rounded,
-  };
+  static IconData eventSource(EventSourceProvider provider) =>
+      switch (provider) {
+        EventSourceProvider.ticketmaster => Icons.local_activity_outlined,
+        EventSourceProvider.predicthq => Icons.insights_rounded,
+        EventSourceProvider.allevents => Icons.event_available_rounded,
+        EventSourceProvider.manual => Icons.edit_note_rounded,
+      };
 
   /// Public event category icon (slug from `GET /events/categories`).
   static IconData eventCategory(EventCategorySlug slug) => switch (slug) {

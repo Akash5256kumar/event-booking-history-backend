@@ -73,10 +73,13 @@ class BookingsController extends Controller
         $next = $this->listing($request)->timeline(BookingTimeline::Upcoming, $now)->where('needs_verification', false)
             ->orderBy('start_datetime')->first();
         $recent = BookingStatusHistory::query()->whereIn('booking_id', (clone $query)->select('id'))
-            ->with('booking:id,title')->latest('id')->limit(8)->get()
+            ->with('booking:id,title,category,subcategory,provider,start_datetime')->latest('id')->limit(8)->get()
             ->map(fn (BookingStatusHistory $history) => [
                 'booking_id' => $history->booking_id, 'title' => $history->booking->title,
-                'to_status' => $history->to_status, 'reason' => $history->reason,
+                'category' => $history->booking->category->value, 'subcategory' => $history->booking->subcategory,
+                'provider' => $history->booking->provider,
+                'start_datetime' => $history->booking->start_datetime?->toIso8601String(),
+                'from_status' => $history->from_status, 'to_status' => $history->to_status, 'reason' => $history->reason,
                 'changed_at' => $history->created_at?->toIso8601String(),
             ]);
 

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/network/booking_api.dart';
 import '../../shared/remote_bloc.dart';
+import '../../shared/empty_state.dart';
 import '../../shared/hub_widgets.dart';
+import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
 
@@ -61,28 +64,38 @@ class _EventsPageState extends State<EventsPage> {
                     Row(
                       children: [
                         Expanded(
+                          flex: 3,
                           child: TextField(
                             controller: _city,
                             onSubmitted: (_) => load(),
-                            decoration: const InputDecoration(
-                              labelText: 'City',
-                            ),
+                            textInputAction: TextInputAction.search,
+                            decoration: const InputDecoration(hintText: 'City'),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        DropdownButton<String>(
-                          value: _country,
-                          items: const [
-                            DropdownMenuItem(value: 'IN', child: Text('India')),
-                            DropdownMenuItem(
-                              value: '',
-                              child: Text('Worldwide'),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            setState(() => _country = value!);
-                            load();
-                          },
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _country,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                            borderRadius: BorderRadius.circular(14),
+                            decoration: const InputDecoration(),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'IN',
+                                child: Text('India'),
+                              ),
+                              DropdownMenuItem(
+                                value: '',
+                                child: Text('Worldwide'),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              setState(() => _country = value!);
+                              load();
+                            },
+                          ),
                         ),
                       ],
                     ),
@@ -157,89 +170,66 @@ class _EventsPageState extends State<EventsPage> {
                   ],
                 ),
               ),
-              SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                scrollDirection: Axis.horizontal,
-                child: Row(
+              SizedBox(
+                // Grows with the label so large system text never clips.
+                height: 72 + MediaQuery.textScalerOf(context).scale(16),
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                   children: [
                     for (final item in [
                       (null, 'All', Theme.of(context).colorScheme.primary),
                       ('music', 'Music', const Color(0xFFAF275A)),
-                      (
-                        'sports',
-                        'Sports',
-                        Theme.of(context).colorScheme.primary,
-                      ),
+                      ('sports', 'Sports', const Color(0xFF0F8A6A)),
                       ('business', 'Business', const Color(0xFF7339A5)),
-                      ('technology', 'Tech', const Color(0xFF6539AC)),
+                      ('technology', 'Tech', const Color(0xFF2563EB)),
                     ])
                       Padding(
-                        padding: const EdgeInsets.only(right: 9),
-                        child: Material(
-                          color: _category == item.$1
-                              ? Theme.of(context).colorScheme.primaryContainer
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              setState(() => _category = item.$1);
-                              load();
-                            },
-                            child: Container(
-                              constraints: const BoxConstraints(minWidth: 72),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 9,
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  HubIcon.asset(
-                                    _eventIcon(item.$1),
-                                    accent: item.$3,
-                                    size: 42,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    item.$2,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        padding: const EdgeInsets.only(right: 10),
+                        child: _CategoryTile(
+                          label: item.$2,
+                          icon: _eventIcon(item.$1),
+                          color: item.$3,
+                          selected: _category == item.$1,
+                          onTap: () {
+                            setState(() => _category = item.$1);
+                            load();
+                          },
                         ),
                       ),
                   ],
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(20, 3, 20, 0),
-                child: Row(
+              SizedBox(
+                height: 52,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
                   children: [
-                    for (final section in {
-                      'trending': 'Trending',
-                      'upcoming': 'Upcoming',
-                      'recommended': 'For you',
-                      'new': 'Newly announced',
-                      'professional': 'Professional',
-                    }.entries)
+                    for (final section in const [
+                      (
+                        'trending',
+                        'Trending',
+                        Icons.local_fire_department_rounded,
+                      ),
+                      ('upcoming', 'Upcoming', Icons.event_rounded),
+                      ('recommended', 'For you', Icons.auto_awesome_rounded),
+                      ('new', 'Newly announced', Icons.fiber_new_rounded),
+                      (
+                        'professional',
+                        'Professional',
+                        Icons.work_outline_rounded,
+                      ),
+                    ])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          selected: _section == section.key,
-                          label: Text(section.value),
-                          labelStyle: TextStyle(
-                            color: _section == section.key
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                          onSelected: (_) =>
-                              setState(() => _section = section.key),
+                        child: _SectionPill(
+                          label: section.$2,
+                          icon: section.$3,
+                          selected: _section == section.$1,
+                          onTap: () => setState(() => _section = section.$1),
                         ),
                       ),
                   ],
@@ -253,11 +243,26 @@ class _EventsPageState extends State<EventsPage> {
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                     children: [
                       if (state.rows.isEmpty)
-                        const EmptyMessage(
-                          'No events found',
-                          'Try another city or search term.',
+                        Reveal(
+                          child: _NoEvents(
+                            onReset:
+                                _category == null &&
+                                    _city.text.trim().isEmpty &&
+                                    _query.text.trim().isEmpty
+                                ? null
+                                : () {
+                                    _city.clear();
+                                    _query.clear();
+                                    setState(() => _category = null);
+                                    load();
+                                  },
+                          ),
                         ),
-                      for (final event in state.rows) _EventCard(event),
+                      for (final (index, event) in state.rows.indexed)
+                        Reveal(
+                          order: index,
+                          child: Pressable(child: _EventCard(event)),
+                        ),
                       if (state.error != null) Text(state.error!),
                       if (state.page < state.lastPage)
                         TextButton(
@@ -296,6 +301,206 @@ String _eventIcon(Object? category) => switch (category) {
   _ => 'navigation/events',
 };
 
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Pressable(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(minWidth: 66),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: selected ? null : scheme.surface,
+          gradient: selected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color.lerp(color, Colors.white, .18)!, color],
+                )
+              : null,
+          border: Border.all(
+            color: selected
+                ? Colors.transparent
+                : scheme.outlineVariant.withValues(alpha: .6),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? color.withValues(alpha: .38)
+                  : const Color(0x142A1A14),
+              blurRadius: selected ? 16 : 10,
+              offset: Offset(0, selected ? 7 : 4),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected
+                        ? Colors.white.withValues(alpha: .22)
+                        : Color.alphaBlend(
+                            color.withValues(alpha: .12),
+                            scheme.surface,
+                          ),
+                  ),
+                  child: Center(
+                    child: HubSvgIcon(
+                      icon,
+                      size: 17,
+                      color: selected ? Colors.white : color,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: selected ? Colors.white : scheme.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionPill extends StatelessWidget {
+  const _SectionPill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Pressable(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            color: selected ? null : scheme.surface,
+            gradient: selected
+                ? LinearGradient(
+                    colors: [
+                      Color.lerp(scheme.primary, Colors.white, .2)!,
+                      scheme.primary,
+                    ],
+                  )
+                : null,
+            border: Border.all(
+              color: selected
+                  ? Colors.transparent
+                  : scheme.outlineVariant.withValues(alpha: .7),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: selected
+                    ? scheme.primary.withValues(alpha: .32)
+                    : const Color(0x0F2A1A14),
+                blurRadius: selected ? 12 : 6,
+                offset: Offset(0, selected ? 5 : 2),
+              ),
+            ],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(50),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 17, color: foreground),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: selected ? foreground : scheme.onSurface,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoEvents extends StatelessWidget {
+  const _NoEvents({required this.onReset});
+
+  /// Clears city, search and category; null when nothing is filtered.
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) => HubEmptyState(
+    icon: 'navigation/events',
+    title: 'No events found',
+    message: onReset == null
+        ? 'Nothing here yet. Try another section or check back soon.'
+        : 'Try another city, category or search term.',
+    actionLabel: 'Clear filters',
+    onAction: onReset,
+  );
+}
+
 class _EventCard extends StatelessWidget {
   const _EventCard(this.event);
   final Json event;
@@ -303,9 +508,18 @@ class _EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final category = event['category'] as Json?;
+    final start = DateTime.tryParse(
+      event['start_datetime']?.toString() ?? '',
+    )?.toLocal();
+    final place = [
+      if (event['venue'] case final String venue) venue,
+      if (event['city'] case final String city) city,
+    ].join(', ');
+    final muted = scheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -313,42 +527,110 @@ class _EventCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _EventCover(event: event, height: 144),
+              SizedBox(
+                height: 156,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _EventCover(
+                      event: event,
+                      height: 156,
+                      fallback: _CoverFallback(
+                        icon: _eventIcon(category?['slug']),
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0x66000000)],
+                        ),
+                      ),
+                    ),
+                    if (start != null)
+                      Positioned(left: 12, top: 12, child: _DateBadge(start)),
+                    if (category?['name'] case final String name)
+                      Positioned(
+                        right: 12,
+                        top: 12,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .45),
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              name,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
                 child: Row(
                   children: [
-                    HubIcon.asset(
-                      _eventIcon(category?['slug']),
-                      accent: theme.colorScheme.tertiary,
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (category?['name'] case final String name)
-                            Text(
-                              name,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: theme.colorScheme.tertiary,
-                              ),
-                            ),
                           Text(
                             event['title'] as String,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium,
                           ),
-                          Text(
-                            [
-                              dateLabel(event['start_datetime']),
-                              if (event['city'] case final String city) city,
-                            ].join(' • '),
-                            style: theme.textTheme.bodySmall,
+                          const SizedBox(height: 6),
+                          _InfoLine(
+                            icon: 'actions/clock',
+                            text: dateLabel(event['start_datetime']),
+                            color: muted,
                           ),
+                          if (place.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            _InfoLine(
+                              icon: 'actions/location',
+                              text: place,
+                              color: muted,
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    const HubSvgIcon('actions/chevron-right'),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.primary.withValues(alpha: .4),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: HubSvgIcon(
+                          'actions/arrow-right',
+                          size: 19,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -360,11 +642,120 @@ class _EventCard extends StatelessWidget {
   }
 }
 
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  final String icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      HubSvgIcon(icon, size: 15, color: color),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    ],
+  );
+}
+
+class _DateBadge extends StatelessWidget {
+  const _DateBadge(this.date);
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 50,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            DateFormat('MMM').format(date).toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+          Text(
+            '${date.day}',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: const Color(0xFF0F172A),
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoverFallback extends StatelessWidget {
+  const _CoverFallback({required this.icon});
+  final String icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(scheme.primary, Colors.white, .25)!,
+            const Color(0xFF7A2E0E),
+          ],
+        ),
+      ),
+      child: Center(
+        child: HubSvgIcon(
+          icon,
+          size: 64,
+          color: Colors.white.withValues(alpha: .85),
+        ),
+      ),
+    );
+  }
+}
+
 class _EventCover extends StatelessWidget {
-  const _EventCover({required this.event, required this.height});
+  const _EventCover({
+    required this.event,
+    required this.height,
+    this.fallback = const SizedBox.shrink(),
+  });
 
   final Json event;
   final double height;
+
+  /// Shown when the event has no image and no stock cover fits it.
+  final Widget fallback;
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +768,7 @@ class _EventCover extends StatelessWidget {
             fit: BoxFit.cover,
             excludeFromSemantics: true,
           )
-        : const SizedBox.shrink();
+        : fallback;
     final url = event['image_url'];
     if (url is! String || url.isEmpty) return placeholder;
     return Image.network(

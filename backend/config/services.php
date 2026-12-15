@@ -69,6 +69,13 @@ return [
         'base_url' => 'https://api.predicthq.com/v1',
     ],
 
+    'allevents' => [
+        'api_key' => env('ALLEVENTS_API_KEY'),
+        'base_url' => 'https://developer.allevents.in/v1',
+        // Each page is at most 10 events and costs credits; this caps calls per city per sync.
+        'max_pages' => (int) env('ALLEVENTS_MAX_PAGES', 2),
+    ],
+
     'firebase' => [
         'project_id' => env('FIREBASE_PROJECT_ID'),
         'credentials' => env('FIREBASE_CREDENTIALS'),

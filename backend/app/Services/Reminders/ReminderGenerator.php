@@ -2,6 +2,7 @@
 
 namespace App\Services\Reminders;
 
+use App\Enums\BookingCategory;
 use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
 use App\Enums\ReminderStatus;
@@ -71,12 +72,17 @@ class ReminderGenerator
         $this->reschedule('event', $event->id, $event->start_datetime);
     }
 
+    /** Minutes before a subscription renews. */
+    public const SUBSCRIPTION_OFFSETS = [4320, 1440];
+
     /** @return list<int> minutes before start */
     public function offsetsFor(Booking $booking): array
     {
         $pref = UserPreference::query()->where('user_id', $booking->user_id)->first();
         $category = $booking->category?->value;
         $offsets = ($category ? ($pref?->category_reminder_offsets[$category] ?? null) : null)
+            // Renewals need notice days ahead, not hours: 3 days and 1 day before by default.
+            ?? ($category === BookingCategory::Subscription->value ? self::SUBSCRIPTION_OFFSETS : null)
             ?? $pref?->default_reminder_offsets
             ?? AppSetting::get('reminders.default_offsets')
             ?? config('booking.reminders.default_offsets', [1440, 720, 180, 60]);

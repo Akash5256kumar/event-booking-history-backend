@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Notifications;
 
+use App\Enums\BookingCategory;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\User;
@@ -75,7 +76,8 @@ class HandleBookingLifecycle implements ShouldQueue
 
             return;
         }
-        $notifications->send($user, 'booking_detected', 'New booking detected', $booking->title, $route, "booking_detected:{$booking->id}");
+        $title = $booking->category === BookingCategory::Subscription ? 'New subscription detected' : 'New booking detected';
+        $notifications->send($user, 'booking_detected', $title, $booking->title, $route, "booking_detected:{$booking->id}");
     }
 
     private function updated(NotificationService $notifications, User $user, Booking $booking, array $route): void

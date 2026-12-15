@@ -12,6 +12,7 @@ use App\Models\ExtractedData;
 use App\Models\IntegrationProvider;
 use App\Models\SyncLog;
 use App\Models\User;
+use App\Services\Events\EventChangeNotifier;
 use App\Services\Events\EventSyncService;
 use App\Services\Events\EventUpserter;
 use App\Support\ApiException;
@@ -96,24 +97,27 @@ class AdminController extends Controller
         return ApiResponse::success(Event::query()->findOrFail($id));
     }
 
-    public function saveEvent(Request $request, EventUpserter $upserter, ?int $id = null): JsonResponse
+    public function saveEvent(Request $request, EventUpserter $upserter, EventChangeNotifier $notifier, ?int $id = null): JsonResponse
     {
         $provider = $this->manualProvider();
         $event = $id === null ? null : $provider->events()->with('category')->findOrFail($id);
         $data = $this->eventData($request->all());
         $result = $upserter->upsert($provider, [...$data, 'external_event_id' => $event?->external_event_id ?? (string) Str::uuid()]);
+        $notifier->afterUpsert($result);
 
         return $id === null ? ApiResponse::created($result->event) : ApiResponse::success($result->event);
     }
 
-    public function removeEvent(int $id): JsonResponse
+    public function removeEvent(int $id, EventChangeNotifier $notifier): JsonResponse
     {
-        $this->manualProvider()->events()->findOrFail($id)->delete();
+        $event = $this->manualProvider()->events()->findOrFail($id);
+        $notifier->removed($event);
+        $event->delete();
 
         return ApiResponse::success();
     }
 
-    public function import(Request $request, EventUpserter $upserter): JsonResponse
+    public function import(Request $request, EventUpserter $upserter, EventChangeNotifier $notifier): JsonResponse
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:1024']);
         $file = $request->file('file')->openFile();
@@ -135,11 +139,11 @@ class AdminController extends Controller
             $rows[] = $identity + $this->eventData($raw);
         }
         $provider = $this->manualProvider();
-        DB::transaction(function () use ($rows, $provider, $upserter): void {
-            foreach ($rows as $row) {
-                $upserter->upsert($provider, $row);
-            }
-        });
+        $outcomes = DB::transaction(fn () => array_map(fn ($row) => $upserter->upsert($provider, $row), $rows));
+        // Notify only once the import is committed.
+        foreach ($outcomes as $outcome) {
+            $notifier->afterUpsert($outcome);
+        }
 
         return ApiResponse::success(['imported' => count($rows)]);
     }

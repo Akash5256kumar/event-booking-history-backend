@@ -5,12 +5,33 @@ import 'package:intl/intl.dart';
 
 import '../../core/network/booking_api.dart';
 import '../../shared/remote_bloc.dart';
+import '../../shared/empty_state.dart';
 import '../../shared/hub_widgets.dart';
+import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 import 'booking_bloc.dart';
 
 class BookingsPage extends StatefulWidget {
-  const BookingsPage({super.key});
+  const BookingsPage({this.initialTimeline = defaultTimeline, super.key});
+
+  /// Tab shown first; `all` lists every booking.
+  final String initialTimeline;
+
+  static const defaultTimeline = 'upcoming';
+
+  /// Tab keys accepted from the route (`/bookings?timeline=`).
+  static const timelines = {
+    'all',
+    'upcoming',
+    'live',
+    'past',
+    'cancelled',
+    'unscheduled',
+  };
+
+  /// API query for a tab: `all` sends no timeline filter.
+  static Json queryFor(String timeline) =>
+      timeline == 'all' ? const {} : {'timeline': timeline};
 
   @override
   State<BookingsPage> createState() => _BookingsPageState();
@@ -18,6 +39,7 @@ class BookingsPage extends StatefulWidget {
 
 class _BookingsPageState extends State<BookingsPage> {
   static const _filters = {
+    'all': 'All',
     'upcoming': 'Upcoming',
     'live': 'Active',
     'past': 'Past',
@@ -25,7 +47,7 @@ class _BookingsPageState extends State<BookingsPage> {
     'unscheduled': 'Unscheduled',
   };
   final _search = TextEditingController();
-  String _timeline = 'upcoming';
+  late String _timeline = widget.initialTimeline;
   Json _advanced = const {};
 
   @override
@@ -38,7 +60,7 @@ class _BookingsPageState extends State<BookingsPage> {
     LoadRemote(
       append: append,
       query: {
-        'timeline': _timeline,
+        ...BookingsPage.queryFor(_timeline),
         ..._advanced,
         if (_search.text.trim().isNotEmpty) 'q': _search.text.trim(),
       },
@@ -113,12 +135,12 @@ class _BookingsPageState extends State<BookingsPage> {
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  if (state.rows.isEmpty)
-                    const EmptyMessage(
-                      'No matching bookings',
-                      'Connect an email account to import new bookings, or change your filters.',
+                  if (state.rows.isEmpty) Reveal(child: _noBookings()),
+                  for (final (index, booking) in state.rows.indexed)
+                    Reveal(
+                      order: index,
+                      child: Pressable(child: BookingCard(booking)),
                     ),
-                  for (final booking in state.rows) BookingCard(booking),
                   if (state.error != null) Text(state.error!),
                   if (state.page < state.lastPage)
                     TextButton(
@@ -133,6 +155,38 @@ class _BookingsPageState extends State<BookingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _noBookings() {
+    final filtered = _advanced.isNotEmpty || _search.text.trim().isNotEmpty;
+    if (filtered) {
+      return HubEmptyState(
+        icon: 'bookings/ticket',
+        title: 'No bookings found',
+        message: 'Nothing matches your search or filters.',
+        actionLabel: 'Clear filters',
+        onAction: () {
+          _search.clear();
+          setState(() => _advanced = const {});
+          _load();
+        },
+      );
+    }
+    return HubEmptyState(
+      icon: 'bookings/ticket',
+      title: 'No bookings found',
+      message: switch (_timeline) {
+        'upcoming' => 'You have no upcoming trips or tickets yet.',
+        'live' => 'Nothing is happening right now.',
+        'past' => 'Completed bookings will show up here.',
+        'cancelled' => 'No cancelled bookings. Nice!',
+        'unscheduled' => 'Every booking has a date.',
+        _ => 'Connect an email account to import your bookings.',
+      },
+      // Only the unfiltered view points to importing more bookings.
+      actionLabel: _timeline == 'all' ? 'Connect email' : null,
+      onAction: () => context.push('/accounts'),
     );
   }
 
@@ -189,6 +243,7 @@ class _BookingFiltersState extends State<_BookingFilters> {
             'entertainment': 'Entertainment',
             'sports': 'Sports',
             'professional': 'Professional',
+            'subscription': 'Subscriptions',
             'other': 'Other',
           }, (value) => _category = value),
           const SizedBox(height: 10),
@@ -298,7 +353,9 @@ class BookingCard extends StatelessWidget {
     final review = booking['needs_verification'] == true;
     final status = booking['booking_status'];
     final subcategory = booking['subcategory'];
+    final subscription = booking['category'] == 'subscription';
     final icon = switch (subcategory) {
+      _ when subscription => 'actions/reminder',
       'flight' => 'bookings/flight',
       'hotel' || 'resort' => 'bookings/hotel',
       'train' => 'bookings/train',
@@ -313,7 +370,10 @@ class BookingCard extends StatelessWidget {
         : scheme.primary;
     final providerAndDate = [
       if (booking['provider'] case final String provider) provider,
-      dateLabel(booking['start_datetime']),
+      if (subscription && booking['start_datetime'] != null)
+        'Renews ${dateLabel(booking['start_datetime'])}'
+      else if (!subscription)
+        dateLabel(booking['start_datetime']),
     ].join(' • ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
@@ -340,7 +400,11 @@ class BookingCard extends StatelessWidget {
                       if (booking['booking_reference']
                           case final String reference)
                         Text(
-                          '${subcategory == 'flight' ? 'PNR' : 'Booking'}: $reference',
+                          '${subcategory == 'flight'
+                              ? 'PNR'
+                              : subscription
+                              ? 'Subscription'
+                              : 'Booking'}: $reference',
                           style: theme.textTheme.bodySmall,
                         ),
                       if (review || ['cancelled', 'failed'].contains(status))

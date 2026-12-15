@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\BookingCategory;
 use App\Enums\BookingStatus;
 use App\Jobs\Accounts\RenewAccountSubscription;
 use App\Jobs\Processing\ProcessSourceRecord;
@@ -40,7 +41,7 @@ Artisan::command('calendars:poll', function (): void {
 })->purpose('Queue authorized Google Calendar synchronization');
 
 Artisan::command('events:sync {provider?}', function (EventSyncService $events): void {
-    $providers = ['ticketmaster', 'predicthq', 'manual'];
+    $providers = ['ticketmaster', 'predicthq', 'allevents', 'manual'];
     $requested = $this->argument('provider');
     if ($requested !== null && ! in_array($requested, $providers, true)) {
         throw new InvalidArgumentException('Unknown event provider.');
@@ -52,6 +53,8 @@ Artisan::command('events:sync {provider?}', function (EventSyncService $events):
 
 Artisan::command('bookings:update-status', function (BookingLifecycle $lifecycle, BookingUpsertService $bookings): void {
     Booking::query()->whereIn('booking_status', [BookingStatus::Confirmed, BookingStatus::Modified, BookingStatus::Active])
+        // A renewal date passing does not end a subscription; only a cancellation does.
+        ->where('category', '!=', BookingCategory::Subscription->value)
         ->where('needs_verification', false)->where('start_datetime', '<=', now())
         ->eachById(function (Booking $booking) use ($lifecycle, $bookings): void {
             $status = $lifecycle->targetStatus($booking);

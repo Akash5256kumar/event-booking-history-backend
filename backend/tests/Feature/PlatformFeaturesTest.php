@@ -10,6 +10,7 @@ use App\Jobs\Notifications\SendPushNotification;
 use App\Jobs\Sync\SyncConnectedAccount;
 use App\Jobs\SyncGoogleCalendar;
 use App\Models\ConnectedAccount;
+use App\Models\EventCategory;
 use App\Models\IntegrationProvider;
 use App\Models\User;
 use App\Models\UserDevice;
@@ -79,7 +80,7 @@ class PlatformFeaturesTest extends TestCase
         config([
             'booking.ai.provider' => 'openai',
             'booking.ai.openai.api_key' => 'fake-openai-key',
-            'booking.ai.openai.model' => 'gpt-5-mini',
+            'booking.ai.openai.model' => 'gpt-6.1-terra',
             'booking.documents.disk' => 'local_private',
         ]);
         $disk = Storage::fake('local_private');
@@ -97,7 +98,7 @@ class PlatformFeaturesTest extends TestCase
         ];
         Http::fake(['https://api.openai.com/v1/responses' => Http::response([
             'status' => 'completed',
-            'model' => 'gpt-5-mini-2025-08-07',
+            'model' => 'gpt-6.1-terra',
             'output' => [
                 ['type' => 'reasoning'],
                 ['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode([
@@ -119,7 +120,7 @@ class PlatformFeaturesTest extends TestCase
             ->assertCreated();
 
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer fake-openai-key')
-            && $request['model'] === 'gpt-5-mini'
+            && $request['model'] === 'gpt-6.1-terra'
             && $request['store'] === false
             && $request['text']['format']['strict'] === true
             && $request['text']['format']['schema']['additionalProperties'] === false
@@ -127,9 +128,63 @@ class PlatformFeaturesTest extends TestCase
             && str_starts_with($request['input'][0]['content'][1]['image_url'], 'data:image/png;base64,'));
         $this->assertDatabaseHas('bookings', ['user_id' => $owner->id, 'booking_reference' => 'OPEN42']);
         $this->assertDatabaseHas('extracted_data', [
-            'ai_provider' => 'openai', 'model' => 'gpt-5-mini-2025-08-07',
+            'ai_provider' => 'openai', 'model' => 'gpt-6.1-terra',
             'status' => 'valid', 'input_tokens' => 150, 'output_tokens' => 100,
         ]);
+    }
+
+    public function test_a_subscription_charge_becomes_a_subscription_with_renewal_reminders(): void
+    {
+        config([
+            'booking.ai.provider' => 'openai',
+            'booking.ai.openai.api_key' => 'fake-openai-key',
+            'booking.documents.disk' => 'local_private',
+        ]);
+        Storage::fake('local_private');
+        Http::preventStrayRequests();
+        $renewal = now()->addDays(30)->startOfMinute();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response([
+            'status' => 'completed',
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode([
+                'classification' => 'subscription_confirmation',
+                'is_booking' => true,
+                'booking' => [
+                    ...ExtractionSchema::emptyBooking(),
+                    'title' => 'Netflix Premium',
+                    'category' => 'subscription',
+                    'subcategory' => 'streaming',
+                    'provider' => 'Netflix',
+                    'booking_reference' => 'NFX-778812',
+                    'booking_date' => now()->toDateString(),
+                    'start_datetime' => $renewal->toIso8601String(),
+                    'timezone' => 'Asia/Kolkata',
+                    'price' => 649,
+                    'currency' => 'INR',
+                    'payment_status' => 'paid',
+                    'billing_cycle' => 'monthly',
+                ],
+                'confidence' => 0.95,
+                'missing_fields' => [],
+                'is_forwarded' => false,
+                'original_sent_at' => null,
+            ], JSON_THROW_ON_ERROR)]]]],
+        ])]);
+
+        $owner = User::factory()->create();
+        $this->withToken($owner->createToken('Test')->plainTextToken)
+            ->postJson('/api/v1/documents/upload', ['file' => UploadedFile::fake()->image('receipt.png')])
+            ->assertCreated();
+
+        Http::assertSent(fn ($request) => in_array('billing_cycle', $request['text']['format']['schema']['properties']['booking']['required'], true));
+        $booking = $owner->bookings()->sole();
+        $this->assertSame('subscription', $booking->category->value);
+        $this->assertSame('monthly', $booking->metadata['billing_cycle']);
+        $this->assertEqualsCanonicalizing([4320, 1440], $owner->reminders()->pluck('offset_minutes')->all());
+        $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'title' => 'New subscription detected']);
+
+        $this->travelTo($renewal->copy()->addDay());
+        $this->artisan('bookings:update-status')->assertSuccessful();
+        $this->assertSame('confirmed', $booking->fresh()->booking_status->value);
     }
 
     public function test_openai_distinguishes_quota_errors_from_refusals(): void
@@ -184,6 +239,54 @@ class PlatformFeaturesTest extends TestCase
         $this->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(0, 'data');
         $this->postJson('/api/v1/reminders', ['remindable_type' => 'event', 'remindable_id' => $id, 'offset_minutes' => 60])->assertCreated();
         $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_admin_event_changes_notify_interested_users_and_reminder_holders(): void
+    {
+        $category = EventCategory::query()->create(['slug' => 'technology', 'name' => 'Technology']);
+        $fan = User::factory()->create();
+        $fan->interests()->attach($category->id);
+        $fan->preference()->updateOrCreate([], ['event_city' => 'Mumbai', 'event_country' => 'IN']);
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->withToken($admin->createToken('Admin')->plainTextToken);
+        $id = $this->postJson('/api/v1/admin/events', [
+            'title' => 'Mumbai Tech Summit', 'start_datetime' => now()->addDays(5)->toIso8601String(),
+            'timezone' => 'Asia/Kolkata', 'city' => 'Mumbai', 'country' => 'IN', 'category_slug' => 'technology',
+        ])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('notifications', ['user_id' => $fan->id, 'type' => 'event_recommended', 'title' => 'New event in your interests']);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($fan->createToken('Fan')->plainTextToken)
+            ->postJson('/api/v1/reminders', ['remindable_type' => 'event', 'remindable_id' => $id, 'offset_minutes' => 60])->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($admin->createToken('Admin again')->plainTextToken)->deleteJson("/api/v1/admin/events/{$id}")->assertOk();
+        $this->assertDatabaseHas('notifications', ['user_id' => $fan->id, 'type' => 'event_reminder', 'title' => 'Event cancelled: Mumbai Tech Summit']);
+        $this->assertDatabaseMissing('user_reminders', ['user_id' => $fan->id, 'remindable_id' => $id, 'status' => 'scheduled']);
+    }
+
+    public function test_expired_google_calendar_access_asks_the_user_to_reconnect(): void
+    {
+        $user = User::factory()->create();
+        $provider = IntegrationProvider::query()->create(['key' => 'google_calendar', 'name' => 'Google Calendar', 'type' => 'calendar']);
+        $account = $user->connectedAccounts()->create([
+            'integration_provider_id' => $provider->id, 'provider' => 'google_calendar', 'external_account_id' => 'google-expired',
+            'email' => 'calendar@example.test', 'status' => 'active', 'sync_enabled' => true,
+        ]);
+        $account->credential()->create(['access_token' => 'stale-token', 'expires_at' => now()->subMinute()]);
+        $calendar = $user->calendars()->create([
+            'connected_account_id' => $account->id, 'provider' => 'google_calendar', 'external_calendar_id' => 'primary',
+        ]);
+        Http::preventStrayRequests();
+
+        SyncGoogleCalendar::dispatchSync($calendar->id);
+
+        $this->assertSame('reauth_required', $account->fresh()->status->value);
+        $notification = $user->appNotifications()->where('type', 'account_reauth_required')->sole();
+        $this->assertSame('Reconnect Google Calendar (calendar@example.test)', $notification->title);
+        $this->assertSame('/calendars', $notification->data['route']);
     }
 
     public function test_google_calendar_sync_updates_only_the_calendar_and_filters_ownership(): void

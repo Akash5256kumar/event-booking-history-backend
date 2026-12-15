@@ -31,7 +31,7 @@
   },
   "coreApply": "Apply",
   "coreBack": "Back",
-  "coreBookingCategory": "{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} other{Other}}",
+  "coreBookingCategory": "{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} subscription{Subscription} other{Other}}",
   "@coreBookingCategory": {
     "placeholders": {
       "value": {
@@ -47,7 +47,7 @@
       }
     }
   },
-  "coreBookingSubcategory": "{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} other{Other}}",
+  "coreBookingSubcategory": "{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} streaming{Streaming} software{Software} membership{Membership} other_subscription{Subscription} other{Other}}",
   "@coreBookingSubcategory": {
     "placeholders": {
       "value": {
@@ -125,7 +125,7 @@
       }
     }
   },
-  "coreEventSource": "{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} other{Added by organiser}}",
+  "coreEventSource": "{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} allevents{AllEvents} other{Added by organiser}}",
   "@coreEventSource": {
     "placeholders": {
       "value": {

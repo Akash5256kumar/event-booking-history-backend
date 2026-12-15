@@ -1,71 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../core/constants/app_assets.dart';
+
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 38});
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: size * .73,
-      height: .95,
-      letterSpacing: -size * .085,
-      fontWeight: FontWeight.w800,
-    );
-    return Semantics(
-      label: 'SolutionBowl',
-      image: true,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          width: size * 1.28,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text.rich(
-                textScaler: TextScaler.noScaling,
-                TextSpan(
-                  style: style,
-                  children: const [
-                    TextSpan(
-                      text: 'S',
-                      style: TextStyle(color: Color(0xFFFC721C)),
-                    ),
-                    TextSpan(
-                      text: 'B',
-                      style: TextStyle(color: Color(0xFF818589)),
-                    ),
-                  ],
-                ),
-              ),
-              FittedBox(
-                child: Text.rich(
-                  textScaler: TextScaler.noScaling,
-                  TextSpan(
-                    style: TextStyle(
-                      fontSize: size * .16,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    children: const [
-                      TextSpan(
-                        text: 'SOLUTION',
-                        style: TextStyle(color: Color(0xFFD84800)),
-                      ),
-                      TextSpan(
-                        text: 'BOWL',
-                        style: TextStyle(color: Color(0xFF818589)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Image.asset(
+    AppAssets.logo,
+    height: size,
+    fit: BoxFit.contain,
+    alignment: Alignment.centerLeft,
+    cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+    semanticLabel: 'SolutionBowl',
+  );
 }
 
 class HubSvgIcon extends StatelessWidget {
@@ -111,7 +61,14 @@ class HubIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: .12), scheme.surface),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(color.withValues(alpha: .18), scheme.surface),
+            Color.alphaBlend(color.withValues(alpha: .07), scheme.surface),
+          ],
+        ),
         borderRadius: BorderRadius.circular(size * .31),
       ),
       child: Center(

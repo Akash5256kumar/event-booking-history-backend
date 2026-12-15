@@ -52,6 +52,7 @@ return [
     // Cheap pre-filter (spec §3/§12): mail that matches none of these in subject/sender/body
     // and carries no PDF is ignored before any AI call. Intentionally generous.
     'prefilter_keywords' => [
+        'subscription', 'subscribed', 'renewal', 'renewed', 'membership', 'billing',
         'booking', 'booked', 'reservation', 'reserved', 'ticket', 'pnr', 'itinerary', 'confirmation', 'confirmed',
         'e-ticket', 'eticket', 'check-in', 'checkin', 'check in', 'order', 'invoice', 'receipt', 'cancelled', 'canceled',
         'cancellation', 'refund', 'boarding', 'hotel', 'flight', 'airline', 'train', 'irctc', 'railway', 'bus', 'cab',

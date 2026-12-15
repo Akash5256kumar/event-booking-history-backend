@@ -9,6 +9,7 @@ enum BookingCategory: string
     case Entertainment = 'entertainment';
     case Sports = 'sports';
     case Professional = 'professional';
+    case Subscription = 'subscription';
     case Other = 'other';
 
     /** @return list<string> */

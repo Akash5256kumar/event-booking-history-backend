@@ -15,7 +15,7 @@ return [
         'model' => env('AI_MODEL', 'claude-opus-5-5'),
         'openai' => [
             'api_key' => env('OPENAI_API_KEY'),
-            'model' => env('OPENAI_MODEL', 'gpt-5-mini'),
+            'model' => env('OPENAI_MODEL', 'gpt-6.1-terra'),
         ],
         'high_confidence' => (float) env('AI_HIGH_CONFIDENCE', 0.85),
         'medium_confidence' => (float) env('AI_MEDIUM_CONFIDENCE', 0.6),

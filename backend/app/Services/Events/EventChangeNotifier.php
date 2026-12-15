@@ -23,6 +23,32 @@ class EventChangeNotifier
         private readonly ReminderGenerator $reminders,
     ) {}
 
+    /** Notifications owed after one upsert (new event in interests / status change). */
+    public function afterUpsert(EventUpsertResult $outcome): void
+    {
+        if ($outcome->event && $outcome->action === EventUpsertResult::CREATED) {
+            $this->recommend($outcome->event);
+        }
+        if ($outcome->significantChange && $outcome->event) {
+            $this->handle($outcome->event, $outcome->previousStatus);
+        }
+    }
+
+    /**
+     * An event is being removed: treat it as cancelled so linked users and reminder holders are
+     * told, and their reminders are cancelled, before the row disappears.
+     */
+    public function removed(Event $event): int
+    {
+        $previous = $event->event_status?->value;
+        if ($previous === EventStatus::Cancelled->value || $previous === EventStatus::Completed->value) {
+            return 0;
+        }
+        $event->update(['event_status' => EventStatus::Cancelled]);
+
+        return $this->handle($event, $previous);
+    }
+
     public function recommend(Event $event): void
     {
         if ($event->event_category_id === null || $event->event_status !== EventStatus::Scheduled || $event->start_datetime->isPast()) {

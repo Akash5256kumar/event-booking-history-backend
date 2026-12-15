@@ -29,7 +29,9 @@ import 'features/notifications/notifications_page.dart';
 import 'features/notifications/reminders_page.dart';
 import 'features/profile/profile_page.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'shared/hub_nav_bar.dart';
 import 'shared/hub_widgets.dart';
+import 'shared/motion.dart';
 import 'shared/remote_bloc.dart';
 
 Future<void> main() async {
@@ -172,12 +174,19 @@ class _BookingHubState extends State<BookingHub> {
             ),
             GoRoute(
               path: '/bookings',
-              builder: (_, _) => BlocProvider(
-                create: (_) =>
-                    BookingBloc(api)
-                      ..add(const LoadRemote(query: {'timeline': 'upcoming'})),
-                child: const BookingsPage(),
-              ),
+              builder: (_, state) {
+                final requested = state.uri.queryParameters['timeline'];
+                final timeline = BookingsPage.timelines.contains(requested)
+                    ? requested!
+                    : BookingsPage.defaultTimeline;
+                // Keyed so opening another tab from Home starts a fresh list.
+                return BlocProvider(
+                  key: ValueKey(timeline),
+                  create: (_) => BookingBloc(api)
+                    ..add(LoadRemote(query: BookingsPage.queryFor(timeline))),
+                  child: BookingsPage(initialTimeline: timeline),
+                );
+              },
             ),
             GoRoute(path: '/events', builder: (_, _) => const EventsPage()),
             GoRoute(path: '/calendar', builder: (_, _) => const CalendarPage()),
@@ -346,6 +355,10 @@ class _Navigation extends StatelessWidget {
       appBar: isDetail
           ? null
           : AppBar(
+              // Every tab other than Home offers a way back to Home.
+              leading: selected != 0
+                  ? BackButton(onPressed: () => context.go('/home'))
+                  : null,
               title: selected == 0 ? const BrandMark(size: 42) : null,
               centerTitle: false,
               titleSpacing: selected == 0 ? 20 : null,
@@ -379,49 +392,28 @@ class _Navigation extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                          child: HubHeader(
-                            titles[selected],
-                            subtitles[selected],
+                          child: Reveal(
+                            key: ValueKey(selected),
+                            child: HubHeader(
+                              titles[selected],
+                              subtitles[selected],
+                            ),
                           ),
                         ),
                         Expanded(child: child),
                       ],
                     ),
             ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-        ),
-        child: NavigationBar(
-          selectedIndex: selected,
-          onDestinationSelected: (index) => context.go(paths[index]),
-          destinations: const [
-            NavigationDestination(
-              icon: HubSvgIcon('navigation/home'),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: HubSvgIcon('navigation/bookings'),
-              label: 'Bookings',
-            ),
-            NavigationDestination(
-              icon: HubSvgIcon('navigation/events'),
-              label: 'Events',
-            ),
-            NavigationDestination(
-              icon: HubSvgIcon('navigation/calendar'),
-              label: 'Calendar',
-            ),
-            NavigationDestination(
-              icon: HubSvgIcon('navigation/profile'),
-              label: 'Profile',
-            ),
-          ],
-        ),
+      bottomNavigationBar: HubNavBar(
+        selectedIndex: selected,
+        onSelected: (index) => context.go(paths[index]),
+        items: const [
+          (icon: 'navigation/home', label: 'Home'),
+          (icon: 'navigation/bookings', label: 'Bookings'),
+          (icon: 'navigation/events', label: 'Events'),
+          (icon: 'navigation/calendar', label: 'Calendar'),
+          (icon: 'navigation/profile', label: 'Profile'),
+        ],
       ),
     );
   }

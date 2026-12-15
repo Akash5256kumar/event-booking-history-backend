@@ -135,7 +135,11 @@ class BookingFlowTest extends TestCase
             $this->assertDatabaseHas('source_messages', ['external_message_id' => 'forwarded', 'ignore_reason' => 'forwarded_before_connection']);
             $id = $listing->json('data.0.id');
             $this->getJson("/api/v1/bookings/{$id}")->assertOk()->assertJsonPath('data.sources.0.source_type', 'gmail');
-            $this->getJson('/api/v1/bookings/summary')->assertOk()->assertJsonPath('data.upcoming', 1);
+            $this->getJson('/api/v1/bookings/summary')->assertOk()->assertJsonPath('data.upcoming', 1)
+                ->assertJsonPath('data.recent_updates.0.booking_id', $id)
+                ->assertJsonPath('data.recent_updates.0.to_status', 'confirmed')
+                ->assertJsonPath('data.recent_updates.0.category', 'travel')
+                ->assertJsonStructure(['data' => ['recent_updates' => [['subcategory', 'provider', 'start_datetime', 'from_status', 'changed_at']]]]);
 
             $other = User::factory()->create()->createToken('Other device')->plainTextToken;
             $this->app['auth']->forgetGuards();

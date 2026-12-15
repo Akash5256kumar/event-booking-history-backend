@@ -84,6 +84,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'entertainment': 'Entertainment',
       'sports': 'Sports',
       'professional': 'Professional',
+      'subscription': 'Subscription',
       'other': 'Other',
     });
     return '$_temp0';
@@ -134,6 +135,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'restaurant': 'Restaurant',
       'appointment': 'Appointment',
       'educational_event': 'Educational event',
+      'streaming': 'Streaming',
+      'software': 'Software',
+      'membership': 'Membership',
+      'other_subscription': 'Subscription',
       'other': 'Other',
     });
     return '$_temp0';
@@ -314,6 +319,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(value, {
       'ticketmaster': 'Ticketmaster',
       'predicthq': 'PredictHQ',
+      'allevents': 'AllEvents',
       'other': 'Added by organiser',
     });
     return '$_temp0';

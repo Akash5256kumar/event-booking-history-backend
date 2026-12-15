@@ -35,6 +35,8 @@ final class BookingDataValidator
         'conference' => 'professional', 'workshop' => 'professional', 'seminar' => 'professional',
         'exhibition' => 'professional', 'corporate_event' => 'professional', 'educational_event' => 'professional',
         'appointment' => 'other', 'other' => 'other',
+        'streaming' => 'subscription', 'software' => 'subscription', 'membership' => 'subscription',
+        'other_subscription' => 'subscription',
     ];
 
     /**
@@ -90,6 +92,12 @@ final class BookingDataValidator
         $out['source_status'] = in_array($srcStatus, ExtractionSchema::SOURCE_STATUSES, true) ? $srcStatus : null;
         if ($srcStatus !== null && $out['source_status'] === null) {
             $errors['source_status'] = 'Unknown status.';
+        }
+
+        $cycle = $data['billing_cycle'] ?? null;
+        $out['billing_cycle'] = in_array($cycle, ExtractionSchema::BILLING_CYCLES, true) ? $cycle : null;
+        if ($cycle !== null && $out['billing_cycle'] === null) {
+            $errors['billing_cycle'] = 'Unknown billing cycle.';
         }
 
         // Timezone.

@@ -3,7 +3,7 @@
 namespace App\Contracts;
 
 /**
- * Spec §16.2. Implementations: TicketmasterConnector, PredictHQConnector, ManualEventProvider.
+ * Spec §16.2. Implementations: TicketmasterConnector, PredictHQConnector, AllEventsConnector, ManualEventProvider.
  * Connectors return only real provider data — never synthetic events.
  */
 interface EventProviderInterface

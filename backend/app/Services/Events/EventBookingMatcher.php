@@ -27,7 +27,7 @@ class EventBookingMatcher
 
     private const PROBABLE_CATEGORIES = [BookingCategory::Entertainment, BookingCategory::Sports, BookingCategory::Professional];
 
-    private const METADATA_KEYS = ['event_id', 'external_event_id', 'ticketmaster_event_id', 'predicthq_event_id', 'event_url', 'registration_url'];
+    private const METADATA_KEYS = ['event_id', 'external_event_id', 'ticketmaster_event_id', 'predicthq_event_id', 'allevents_event_id', 'event_url', 'registration_url'];
 
     public function matchBooking(Booking $booking): ?EventBooking
     {

@@ -9,7 +9,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'throttle:api', 'admin', Aud
         Route::get($resource, [Admin::class, 'overview'])->defaults('resource', $resource);
     }
     Route::post('failed-jobs/{uuid}/retry', [Admin::class, 'retry'])->whereUuid('uuid');
-    Route::post('event-providers/{key}/sync', [Admin::class, 'syncProvider'])->whereIn('key', ['ticketmaster', 'predicthq', 'manual']);
+    Route::post('event-providers/{key}/sync', [Admin::class, 'syncProvider'])->whereIn('key', ['ticketmaster', 'predicthq', 'allevents', 'manual']);
     Route::post('event-categories', [Admin::class, 'saveCategory']);
     Route::get('event-categories/{id}', [Admin::class, 'showCategory'])->whereNumber('id');
     Route::put('event-categories/{id}', [Admin::class, 'saveCategory'])->whereNumber('id');

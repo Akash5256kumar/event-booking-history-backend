@@ -106,6 +106,21 @@ class _EmailHistoryApi extends _BookingsApi {
   }
 }
 
+class _QueryRecordingApi extends _BookingsApi {
+  final bookingQueries = <Json>[];
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) {
+    if (path == '/bookings') bookingQueries.add({...?query});
+    return super.request(path, method: method, data: data, query: query);
+  }
+}
+
 class _OnboardingApi extends _BookingsApi {
   @override
   Future<Json?> restore() async => {
@@ -219,6 +234,38 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       1,
     );
+  });
+
+  testWidgets('home metrics open bookings on the matching tab', (tester) async {
+    final api = _QueryRecordingApi();
+    await tester.pumpWidget(BookingHub(api: api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Active now'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Active'))
+          .selected,
+      isTrue,
+    );
+    expect(api.bookingQueries.last, {'timeline': 'live'});
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Total bookings'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'All'))
+          .selected,
+      isTrue,
+    );
+    expect(api.bookingQueries.last.containsKey('timeline'), isFalse);
   });
 
   testWidgets('main tabs fit a narrow phone with larger text', (tester) async {

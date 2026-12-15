@@ -47,6 +47,18 @@ String dateLabel(Object? value) {
       : DateFormat('EEE, d MMM • h:mm a').format(date.toLocal());
 }
 
+/// Short relative age such as "now", "5m", "3h", "2d" or "15 Dec".
+String timeAgo(Object? value) {
+  final created = value is String ? DateTime.tryParse(value) : null;
+  if (created == null) return '';
+  final elapsed = DateTime.now().difference(created.toLocal());
+  if (elapsed.inMinutes < 1) return 'now';
+  if (elapsed.inHours < 1) return '${elapsed.inMinutes}m';
+  if (elapsed.inDays < 1) return '${elapsed.inHours}h';
+  if (elapsed.inDays < 7) return '${elapsed.inDays}d';
+  return DateFormat('d MMM').format(created.toLocal());
+}
+
 String label(Object? value) {
   final text = value?.toString().replaceAll('_', ' ') ?? '';
   return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

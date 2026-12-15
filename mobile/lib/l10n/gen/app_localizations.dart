@@ -199,7 +199,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreBookingCategory.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} other{Other}}'**
+  /// **'{value, select, travel{Travel} accommodation{Accommodation} entertainment{Entertainment} sports{Sports} professional{Professional} subscription{Subscription} other{Other}}'**
   String coreBookingCategory(String value);
 
   /// No description provided for @coreBookingStatus.
@@ -211,7 +211,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreBookingSubcategory.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} other{Other}}'**
+  /// **'{value, select, flight{Flight} train{Train} bus{Bus} cab{Cab} car_rental{Car rental} hotel{Hotel} resort{Resort} hostel{Hostel} vacation_rental{Vacation rental} movie{Movie} concert{Concert} theatre{Theatre} comedy{Comedy} cricket{Cricket} football{Football} other_sports{Sports} conference{Conference} workshop{Workshop} seminar{Seminar} exhibition{Exhibition} corporate_event{Corporate event} restaurant{Restaurant} appointment{Appointment} educational_event{Educational event} streaming{Streaming} software{Software} membership{Membership} other_subscription{Subscription} other{Other}}'**
   String coreBookingSubcategory(String value);
 
   /// No description provided for @coreBookingTimeline.
@@ -427,7 +427,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreEventSource.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} other{Added by organiser}}'**
+  /// **'{value, select, ticketmaster{Ticketmaster} predicthq{PredictHQ} allevents{AllEvents} other{Added by organiser}}'**
   String coreEventSource(String value);
 
   /// No description provided for @coreEventStatus.

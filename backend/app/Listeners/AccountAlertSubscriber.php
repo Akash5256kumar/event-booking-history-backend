@@ -42,8 +42,10 @@ class AccountAlertSubscriber
             $user,
             'account_reauth_required',
             'Reconnect '.$this->label($account),
-            'Access to this account has expired. Reconnect it to keep receiving booking updates.',
-            ['route' => "/accounts/{$account->id}", 'account_id' => $account->id],
+            $account->provider === 'google_calendar'
+                ? 'Access to your calendar has expired. Reconnect it to keep it in sync.'
+                : 'Access to this account has expired. Reconnect it to keep receiving booking updates.',
+            ['route' => $account->provider === 'google_calendar' ? '/calendars' : "/accounts/{$account->id}", 'account_id' => $account->id],
             "account_reauth_required:{$account->id}:".now()->toDateString(),
         );
     }

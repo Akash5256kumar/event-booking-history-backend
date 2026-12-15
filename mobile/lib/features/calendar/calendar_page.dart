@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/network/booking_api.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/hub_widgets.dart';
+import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 
 class CalendarBloc extends RemoteBloc {
@@ -185,29 +186,32 @@ class _CalendarPageState extends State<CalendarPage> {
                         'Nothing scheduled',
                         'Bookings and public events appear here when they have dates.',
                       ),
-                    for (final item in rows)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
-                        child: Card(
-                          child: ListTile(
-                            leading: HubIcon.asset(
-                              item['kind'] == 'booking'
-                                  ? 'bookings/ticket'
-                                  : 'navigation/events',
-                            ),
-                            title: Text(item['title'] as String),
-                            subtitle: Text(
-                              '${label(item['kind'])} • ${dateLabel(item['start'])}',
-                            ),
-                            onTap: switch (item['kind']) {
-                              'booking' => () => context.push(
-                                '/bookings/${item['id']}',
+                    for (final (index, item) in rows.indexed)
+                      Reveal(
+                        order: index,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Card(
+                            child: ListTile(
+                              leading: HubIcon.asset(
+                                item['kind'] == 'booking'
+                                    ? 'bookings/ticket'
+                                    : 'navigation/events',
                               ),
-                              'event' => () => context.push(
-                                '/events/${item['id']}',
+                              title: Text(item['title'] as String),
+                              subtitle: Text(
+                                '${label(item['kind'])} • ${dateLabel(item['start'])}',
                               ),
-                              _ => null,
-                            },
+                              onTap: switch (item['kind']) {
+                                'booking' => () => context.push(
+                                  '/bookings/${item['id']}',
+                                ),
+                                'event' => () => context.push(
+                                  '/events/${item['id']}',
+                                ),
+                                _ => null,
+                              },
+                            ),
                           ),
                         ),
                       ),

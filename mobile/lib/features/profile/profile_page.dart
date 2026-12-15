@@ -11,7 +11,9 @@ import '../../core/constants/app_info.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../shared/remote_bloc.dart';
+import '../../shared/hub_button.dart';
 import '../../shared/hub_widgets.dart';
+import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 import '../authentication/authentication_bloc.dart';
 
@@ -514,260 +516,265 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: _step == 0
-          ? null
-          : AppBar(
-              leading: BackButton(onPressed: () => setState(() => _step--)),
-            ),
+      appBar: AppBar(
+        leading: _step == 0
+            ? null
+            : BackButton(onPressed: () => setState(() => _step--)),
+        automaticallyImplyLeading: false,
+        title: _OnboardingProgress(step: _step, total: 3),
+        centerTitle: true,
+      ),
       body: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: ListView(
-                  children: [
-                    Text(
-                      [
-                        'Set up SolutionBowl\nin 3 easy steps',
-                        'How will you use\nSolutionBowl?',
-                        'Connect your\nemail accounts',
-                      ][_step],
-                      style: theme.textTheme.headlineLarge,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(.06, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      [
-                        'Your bookings, tickets and events, organised for you.',
-                        'Choose what fits you best. You can change it later.',
-                        'Track new bookings automatically from your email.',
-                      ][_step],
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 18),
-                    if (_step == 0) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: const Image(
-                          image: AssetImage(
-                            'assets/images/mail_onboarding.jpg',
-                          ),
-                          height: 180,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
+                  ),
+                  child: ListView(
+                    key: ValueKey(_step),
+                    children: [
+                      Text(
+                        'STEP ${_step + 1} OF 3',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      for (final item in const [
-                        (
-                          'Connect your email accounts',
-                          'Gmail and Outlook, securely',
-                          'accounts/email',
-                        ),
-                        (
-                          'Detect new bookings',
-                          'Flights, hotels, tickets and more',
-                          'bookings/ticket',
-                        ),
-                        (
-                          'Discover events',
-                          'Find events and set reminders',
-                          'navigation/events',
-                        ),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: Card(
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              leading: HubIcon.asset(item.$3),
-                              title: Text(
-                                item.$1,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              subtitle: Text(
-                                item.$2,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (_step == 1) ...[
-                      for (final item in [
-                        (
-                          'personal',
-                          'Manage travel, events, movies and more',
-                          Icons.person_outline,
-                        ),
-                        (
-                          'professional',
-                          'Track business trips, conferences and meetings',
-                          Icons.work_outline,
-                        ),
-                        (
-                          'both',
-                          'Keep personal and work plans in one place',
-                          Icons.groups_outlined,
-                        ),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: Card(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.card,
-                              ),
-                              side: BorderSide(
-                                color: _usage == item.$1
-                                    ? scheme.primary
-                                    : scheme.outlineVariant,
-                              ),
-                            ),
-                            color: _usage == item.$1
-                                ? scheme.primaryContainer
-                                : scheme.surface,
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              leading: HubIcon(item.$3),
-                              title: Text(
-                                label(item.$1),
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              subtitle: Text(
-                                item.$2,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              trailing: Icon(
-                                _usage == item.$1
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_unchecked,
-                                color: _usage == item.$1
-                                    ? scheme.primary
-                                    : scheme.outline,
-                              ),
-                              onTap: () => setState(() => _usage = item.$1),
-                              selected: _usage == item.$1,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 4),
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: ExpansionTile(
-                          shape: const Border(),
-                          collapsedShape: const Border(),
-                          childrenPadding: const EdgeInsets.fromLTRB(
-                            14,
-                            0,
-                            14,
-                            14,
-                          ),
-                          leading: const HubIcon(Icons.place_outlined),
-                          title: Text(
-                            'City and interests',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          subtitle: Text(
-                            'Optional, for better event picks',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          children: [
-                            TextField(
-                              controller: _city,
-                              decoration: const InputDecoration(
-                                labelText: 'City',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              children: [
-                                for (final interest in [
-                                  'concerts',
-                                  'entertainment',
-                                  'music',
-                                  'sports',
-                                  'business',
-                                  'technology',
-                                  'education',
-                                  'workshops',
-                                  'conferences',
-                                  'food',
-                                  'lifestyle',
-                                ])
-                                  FilterChip(
-                                    label: Text(label(interest)),
-                                    selected: _interests.contains(interest),
-                                    labelStyle: TextStyle(
-                                      color: _interests.contains(interest)
-                                          ? Theme.of(
-                                              context,
-                                            ).colorScheme.onPrimary
-                                          : Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface,
-                                    ),
-                                    onSelected: (selected) => setState(() {
-                                      if (selected) {
-                                        _interests.add(interest);
-                                      } else {
-                                        _interests.remove(interest);
-                                      }
-                                    }),
-                                  ),
+                      const SizedBox(height: 6),
+                      Text(
+                        [
+                          'Set up SolutionBowl\nin 3 easy steps',
+                          'How will you use\nSolutionBowl?',
+                          'Connect your\nemail accounts',
+                        ][_step],
+                        style: theme.textTheme.headlineLarge,
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        [
+                          'Your bookings, tickets and events, organised for you.',
+                          'Choose what fits you best. You can change it later.',
+                          'Track new bookings automatically from your email.',
+                        ][_step],
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 20),
+                      if (_step == 0) ...[
+                        Reveal(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x262A1A14),
+                                  blurRadius: 24,
+                                  offset: Offset(0, 10),
+                                ),
                               ],
                             ),
-                          ],
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: const Image(
+                                image: AssetImage(
+                                  'assets/images/mail_onboarding.jpg',
+                                ),
+                                height: 180,
+                                fit: BoxFit.cover,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        for (final (index, item) in const [
+                          (
+                            'Connect your email accounts',
+                            'Gmail and Outlook, securely',
+                            'accounts/email',
+                          ),
+                          (
+                            'Detect new bookings',
+                            'Flights, hotels, tickets and more',
+                            'bookings/ticket',
+                          ),
+                          (
+                            'Discover events',
+                            'Find events and set reminders',
+                            'navigation/events',
+                          ),
+                        ].indexed)
+                          Reveal(
+                            order: index + 1,
+                            child: _StepFeature(
+                              number: index + 1,
+                              title: item.$1,
+                              subtitle: item.$2,
+                              icon: item.$3,
+                            ),
+                          ),
+                      ],
+                      if (_step == 1) ...[
+                        for (final (index, item) in const [
+                          (
+                            'personal',
+                            'Manage travel, events, movies and more',
+                            Icons.person_outline_rounded,
+                          ),
+                          (
+                            'professional',
+                            'Track business trips, conferences and meetings',
+                            Icons.work_outline_rounded,
+                          ),
+                          (
+                            'both',
+                            'Keep personal and work plans in one place',
+                            Icons.groups_outlined,
+                          ),
+                        ].indexed)
+                          Reveal(
+                            order: index,
+                            child: _UsageOption(
+                              title: label(item.$1),
+                              subtitle: item.$2,
+                              icon: item.$3,
+                              selected: _usage == item.$1,
+                              onTap: () => setState(() => _usage = item.$1),
+                            ),
+                          ),
+                        const SizedBox(height: 4),
+                        Reveal(
+                          order: 3,
+                          child: Card(
+                            clipBehavior: Clip.antiAlias,
+                            child: ExpansionTile(
+                              shape: const Border(),
+                              collapsedShape: const Border(),
+                              childrenPadding: const EdgeInsets.fromLTRB(
+                                14,
+                                0,
+                                14,
+                                14,
+                              ),
+                              leading: const HubIcon(Icons.place_outlined),
+                              title: Text(
+                                'City and interests',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              subtitle: Text(
+                                'Optional, for better event picks',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              children: [
+                                TextField(
+                                  controller: _city,
+                                  decoration: const InputDecoration(
+                                    labelText: 'City',
+                                    prefixIcon: Icon(Icons.place_outlined),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final interest in [
+                                      'concerts',
+                                      'entertainment',
+                                      'music',
+                                      'sports',
+                                      'business',
+                                      'technology',
+                                      'education',
+                                      'workshops',
+                                      'conferences',
+                                      'food',
+                                      'lifestyle',
+                                    ])
+                                      FilterChip(
+                                        label: Text(label(interest)),
+                                        selected: _interests.contains(interest),
+                                        labelStyle: TextStyle(
+                                          color: _interests.contains(interest)
+                                              ? scheme.onPrimary
+                                              : scheme.onSurface,
+                                        ),
+                                        onSelected: (selected) => setState(() {
+                                          if (selected) {
+                                            _interests.add(interest);
+                                          } else {
+                                            _interests.remove(interest);
+                                          }
+                                        }),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_step == 2) ...[
+                        Reveal(
+                          child: Pressable(
+                            child: _ConnectEmailCard(
+                              onTap: () => context.push('/onboarding/accounts'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Reveal(
+                          order: 1,
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Color.alphaBlend(
+                                scheme.tertiary.withValues(alpha: .08),
+                                scheme.surface,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.shield_outlined,
+                                  color: scheme.tertiary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'SolutionBowl checks your inbox for bookings. You can choose to import older bookings after connecting.',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                    if (_step == 2) ...[
-                      Card(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          leading: const HubIcon.asset('accounts/email'),
-                          title: Text(
-                            'Gmail and Outlook',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          subtitle: Text(
-                            'Choose an email provider',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          trailing: HubSvgIcon(
-                            'actions/plus',
-                            color: scheme.primary,
-                          ),
-                          onTap: () => context.push('/onboarding/accounts'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                        ),
-                        leading: const Icon(Icons.shield_outlined),
-                        subtitle: Text(
-                          'SolutionBowl checks your inbox for bookings. You can choose to import older bookings after connecting.',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
-              FilledButton(
+              const SizedBox(height: 10),
+              HubPrimaryButton(
                 onPressed: _busy
                     ? null
                     : () {
@@ -784,23 +791,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   onPressed: _busy ? null : _finish,
                   child: const Text('Skip for now'),
                 ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var step = 0; step < 3; step++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Icon(
-                        Icons.circle,
-                        size: 7,
-                        color: step == _step
-                            ? scheme.primary
-                            : scheme.outlineVariant,
-                      ),
-                    ),
-                ],
-              ),
+              const SizedBox(height: 6),
             ],
           ),
         ),
@@ -823,6 +814,327 @@ class _OnboardingPageState extends State<OnboardingPage> {
       }
     });
     if (mounted) setState(() => _busy = false);
+  }
+}
+
+/// Three-segment bar that fills as onboarding advances.
+class _OnboardingProgress extends StatelessWidget {
+  const _OnboardingProgress({required this.step, required this.total});
+
+  final int step;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Step ${step + 1} of $total',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var index = 0; index < total; index++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: index == step ? 34 : 18,
+              height: 7,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: index <= step ? scheme.primary : scheme.outlineVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepFeature extends StatelessWidget {
+  const _StepFeature({
+    required this.number,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  final int number;
+  final String title;
+  final String subtitle;
+  final String icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  HubIcon.asset(icon),
+                  Positioned(
+                    right: -5,
+                    top: -5,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                        border: Border.all(color: scheme.surface, width: 2),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$number',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleSmall),
+                    Text(subtitle, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UsageOption extends StatelessWidget {
+  const _UsageOption({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Pressable(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: selected
+                  ? Color.alphaBlend(
+                      scheme.primary.withValues(alpha: .07),
+                      scheme.surface,
+                    )
+                  : scheme.surface,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              border: Border.all(
+                color: selected
+                    ? scheme.primary
+                    : scheme.outlineVariant.withValues(alpha: .6),
+                width: selected ? 1.6 : 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: selected
+                      ? scheme.primary.withValues(alpha: .18)
+                      : const Color(0x122A1A14),
+                  blurRadius: selected ? 18 : 10,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          color: selected
+                              ? scheme.primary
+                              : Color.alphaBlend(
+                                  scheme.primary.withValues(alpha: .12),
+                                  scheme.surface,
+                                ),
+                        ),
+                        child: Icon(
+                          icon,
+                          color: selected ? scheme.onPrimary : scheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: theme.textTheme.titleSmall),
+                            Text(subtitle, style: theme.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Icon(
+                          selected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked,
+                          key: ValueKey(selected),
+                          color: selected ? scheme.primary : scheme.outline,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectEmailCard extends StatelessWidget {
+  const _ConnectEmailCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(scheme.primary, Colors.white, .15)!,
+            const Color(0xFFB23C00),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.primary.withValues(alpha: .35),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                for (final (index, (icon, tint)) in const [
+                  ('accounts/gmail', Color(0xFFEA4335)),
+                  ('accounts/outlook', Color(0xFF0078D4)),
+                ].indexed)
+                  Transform.translate(
+                    offset: Offset(index * -10, 0),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .6),
+                          width: 2,
+                        ),
+                      ),
+                      child: Center(
+                        child: HubSvgIcon(icon, size: 24, color: tint),
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Gmail and Outlook',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        'Choose an email provider',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: .85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .22),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: HubSvgIcon(
+                      'actions/plus',
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

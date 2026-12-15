@@ -41,7 +41,7 @@ final class BookingUpsertService
         'payment_status', 'ticket_url', 'provider_url', 'timezone',
     ];
 
-    private const METADATA_FIELDS = ['passengers', 'seat', 'travel_class'];
+    private const METADATA_FIELDS = ['passengers', 'seat', 'travel_class', 'billing_cycle'];
 
     public function __construct(private readonly BookingMatcher $matcher) {}
 

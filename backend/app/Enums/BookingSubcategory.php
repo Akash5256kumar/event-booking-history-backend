@@ -28,6 +28,10 @@ enum BookingSubcategory: string
     case Restaurant = 'restaurant';
     case Appointment = 'appointment';
     case EducationalEvent = 'educational_event';
+    case Streaming = 'streaming';
+    case Software = 'software';
+    case Membership = 'membership';
+    case OtherSubscription = 'other_subscription';
     case Other = 'other';
 
     /** @return list<string> */

@@ -20,7 +20,7 @@ class EventsController extends Controller
             'from' => 'sometimes|date_format:Y-m-d',
             'to' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
             'min_price' => 'sometimes|numeric|min:0', 'max_price' => 'sometimes|numeric|min:0',
-            'source' => 'sometimes|in:ticketmaster,predicthq,manual', 'interests_only' => 'sometimes|boolean',
+            'source' => 'sometimes|in:ticketmaster,predicthq,allevents,manual', 'interests_only' => 'sometimes|boolean',
             'per_page' => 'sometimes|integer|min:1|max:50', 'page' => 'sometimes|integer|min:1',
         ]);
         $section = $request->route()->defaults['section'] ?? null;

@@ -2,6 +2,7 @@
 
 namespace App\Services\Reminders;
 
+use App\Enums\BookingCategory;
 use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
 use App\Enums\ReminderStatus;
@@ -78,7 +79,10 @@ class ReminderDispatcher
                 return null;
             }
 
-            return ['booking_reminder', "Upcoming: {$booking->title}", 'Starts '.$this->relative($booking->start_datetime).'.',
+            $renewal = $booking->category === BookingCategory::Subscription;
+
+            return ['booking_reminder', $renewal ? "Renewing soon: {$booking->title}" : "Upcoming: {$booking->title}",
+                ($renewal ? 'Renews ' : 'Starts ').$this->relative($booking->start_datetime).'.',
                 ['route' => "/bookings/{$booking->id}", 'booking_id' => $booking->id, 'reminder_id' => $reminder->id], $booking->start_datetime];
         }
 

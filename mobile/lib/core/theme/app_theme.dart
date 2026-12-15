@@ -125,16 +125,24 @@ abstract final class AppTheme {
           color: scheme.onSurface,
         ),
       ),
+      // Soft, slightly warm lift on every card; dark mode stays flat.
       cardTheme: CardThemeData(
         color: scheme.surface,
-        elevation: 1,
-        shadowColor: const Color(0x190D1728),
+        elevation: scheme.brightness == Brightness.light ? 3 : 1,
+        shadowColor: scheme.brightness == Brightness.light
+            ? const Color(0x2E2A1A14)
+            : Colors.black,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: BorderSide(color: palette.cardBorder),
+          side: BorderSide(color: palette.cardBorder.withValues(alpha: .6)),
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        },
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

@@ -17,6 +17,7 @@ enum EmailClassification: string
     case BookingModification = 'booking_modification';
     case RefundNotification = 'refund_notification';
     case PaymentReceipt = 'payment_receipt';
+    case SubscriptionConfirmation = 'subscription_confirmation';
     case EventAnnouncement = 'event_announcement';
     case Promotional = 'promotional';
     case Other = 'other';
