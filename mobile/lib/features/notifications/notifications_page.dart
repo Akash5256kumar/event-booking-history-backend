@@ -37,11 +37,7 @@ class NotificationsPage extends StatelessWidget {
         state: state,
         retry: () => bloc.add(const LoadRemote()),
         child: () => RefreshIndicator(
-          onRefresh: () async {
-            final done = bloc.stream.firstWhere((value) => !value.loading);
-            bloc.add(const LoadRemote());
-            await done;
-          },
+          onRefresh: bloc.refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -281,6 +277,7 @@ class _NotificationCard extends StatelessWidget {
         'event_recommended' => ('navigation/events', const Color(0xFF7A35B2)),
         'sync_failed' => ('accounts/email', scheme.error),
         'account_reauth_required' => ('accounts/link', scheme.error),
+        'history_import_completed' => ('accounts/email', scheme.tertiary),
         _ => ('actions/notification', scheme.primary),
       };
 
@@ -293,6 +290,7 @@ class _NotificationCard extends StatelessWidget {
     'event_recommended' => 'For you',
     'sync_failed' => 'Sync issue',
     'account_reauth_required' => 'Action needed',
+    'history_import_completed' => 'Email history',
     _ => 'Update',
   };
 }

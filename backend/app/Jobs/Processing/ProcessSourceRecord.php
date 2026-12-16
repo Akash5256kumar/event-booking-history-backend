@@ -8,6 +8,7 @@ use App\Enums\SourceType;
 use App\Models\Booking;
 use App\Models\SourceRecord;
 use App\Models\SyncLog;
+use App\Services\Accounts\HistoryImportTracker;
 use App\Services\Bookings\BookingUpsertService;
 use App\Services\Bookings\EmailAttachmentArchiver;
 use App\Services\Bookings\UpsertResult;
@@ -51,7 +52,16 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
         return [(new WithoutOverlapping('source-extraction:'.$this->sourceRecordId))->releaseAfter(30)->expireAfter(150)];
     }
 
-    public function handle(BookingExtractionInterface $extractor, BookingUpsertService $bookings, AttachmentTextExtractor $textExtractor, EmailAttachmentArchiver $archiver): void
+    public function handle(BookingExtractionInterface $extractor, BookingUpsertService $bookings, AttachmentTextExtractor $textExtractor, EmailAttachmentArchiver $archiver, HistoryImportTracker $tracker): void
+    {
+        try {
+            $this->process($extractor, $bookings, $textExtractor, $archiver);
+        } finally {
+            $tracker->completeIfDone($this->syncLogId);
+        }
+    }
+
+    private function process(BookingExtractionInterface $extractor, BookingUpsertService $bookings, AttachmentTextExtractor $textExtractor, EmailAttachmentArchiver $archiver): void
     {
         $source = SourceRecord::query()->with(['raw', 'document', 'sourceMessage.connectedAccount', 'user.profile'])->find($this->sourceRecordId);
         if ($source === null || ! in_array($source->status, ['pending', 'processing', 'failed'], true)) {
@@ -155,6 +165,7 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
             $source->update(['status' => 'failed']);
             $source->document?->update(['processing_status' => DocumentStatus::Failed, 'processing_error' => 'Extraction could not be completed.']);
         }
+        app(HistoryImportTracker::class)->completeIfDone($this->syncLogId);
     }
 
     private function historical(SourceRecord $source, array $booking, array $result): bool

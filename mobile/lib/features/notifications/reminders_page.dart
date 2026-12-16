@@ -44,6 +44,7 @@ class RemindersPage extends StatelessWidget {
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () => ListView(
           padding: const EdgeInsets.all(16),
           children: [

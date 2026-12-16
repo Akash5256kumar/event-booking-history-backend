@@ -30,6 +30,7 @@ import 'features/notifications/reminders_page.dart';
 import 'features/profile/profile_page.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'shared/hub_nav_bar.dart';
+import 'shared/history_import_watcher.dart';
 import 'shared/hub_widgets.dart';
 import 'shared/motion.dart';
 import 'shared/remote_bloc.dart';
@@ -70,6 +71,7 @@ class _BookingHubState extends State<BookingHub> {
   late final StreamSubscription<AuthenticationState> _authChanges;
   late final GoRouter _router;
   late final PushRegistration _push;
+  late final _imports = HistoryImportWatcher(widget.api);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   int? _pushUser;
   late bool _introSeen = widget.preferences?.introSeen ?? true;
@@ -103,8 +105,12 @@ class _BookingHubState extends State<BookingHub> {
       _pushUser = user;
       if (user == null) {
         _push.stop();
+        _imports.stop();
       } else {
         unawaited(_push.start());
+        unawaited(
+          _imports.check(),
+        ); // resumes live updates for an unfinished import
       }
     });
     _router = GoRouter(
@@ -287,6 +293,7 @@ class _BookingHubState extends State<BookingHub> {
   void dispose() {
     unawaited(_authChanges.cancel());
     _push.stop();
+    _imports.dispose();
     _router.dispose();
     _refresh.dispose();
     unawaited(_auth.close());
@@ -294,8 +301,11 @@ class _BookingHubState extends State<BookingHub> {
   }
 
   @override
-  Widget build(BuildContext context) => RepositoryProvider.value(
-    value: widget.api,
+  Widget build(BuildContext context) => MultiRepositoryProvider(
+    providers: [
+      RepositoryProvider.value(value: widget.api),
+      RepositoryProvider.value(value: _imports),
+    ],
     child: BlocProvider.value(
       value: _auth,
       child: BlocProvider(

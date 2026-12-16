@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../shared/history_import_watcher.dart';
 import '../../shared/hub_widgets.dart';
 import '../../shared/motion.dart';
 import '../../shared/remote_bloc.dart';
@@ -39,9 +42,10 @@ class DashboardPage extends StatelessWidget {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
-    return RemoteView(
+    final page = RemoteView(
       state: bloc.state,
       retry: () => bloc.add(const LoadRemote()),
+      onRefresh: bloc.refresh,
       child: () {
         final summary = bloc.state.record!;
         final next = summary['next_booking'] as Json?;
@@ -166,11 +170,19 @@ class DashboardPage extends StatelessWidget {
               const SizedBox(height: 10),
               for (final item
                   in (summary['recent_updates'] as List).cast<Json>())
-                Reveal(order: 8, child: Pressable(child: _UpdateCard(item))),
+                Reveal(
+                  key: ValueKey('${item['booking_id']}-${item['changed_at']}'),
+                  order: 8,
+                  child: Pressable(child: _UpdateCard(item)),
+                ),
             ],
           ],
         );
       },
+    );
+    return RefreshOnHistoryImport(
+      onUpdate: () => unawaited(bloc.refresh()),
+      child: page,
     );
   }
 }

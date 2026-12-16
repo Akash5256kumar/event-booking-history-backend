@@ -55,6 +55,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
       body: RemoteView(
         state: state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () => ListView(
           padding: const EdgeInsets.all(16),
           children: [

@@ -12,6 +12,7 @@ enum NotificationType: string
     case EventRecommended = 'event_recommended';
     case SyncFailed = 'sync_failed';
     case AccountReauthRequired = 'account_reauth_required';
+    case HistoryImportCompleted = 'history_import_completed';
 
     /** @return list<string> */
     public static function values(): array

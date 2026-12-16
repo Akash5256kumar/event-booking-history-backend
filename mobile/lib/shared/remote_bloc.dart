@@ -3,9 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/network/booking_api.dart';
 
 class LoadRemote {
-  const LoadRemote({this.query = const {}, this.append = false});
+  const LoadRemote({
+    this.query = const {},
+    this.append = false,
+    this.keepData = false,
+  });
   final Json query;
   final bool append;
+
+  /// Keep showing the current data while reloading (pull-to-refresh).
+  final bool keepData;
 }
 
 class RemoteState {
@@ -37,9 +44,11 @@ class RemoteBloc extends Bloc<LoadRemote, RemoteState> {
       }
       final request = ++_request;
       final page = event.append ? previous.page + 1 : 1;
+      if (!event.append) _lastQuery = event.query;
+      final keep = event.append || event.keepData;
       emit(
         RemoteState(
-          data: event.append ? previous.data : null,
+          data: keep ? previous.data : null,
           loading: true,
           page: previous.page,
           lastPage: previous.lastPage,
@@ -66,7 +75,7 @@ class RemoteBloc extends Bloc<LoadRemote, RemoteState> {
         if (request != _request) return;
         emit(
           RemoteState(
-            data: event.append ? previous.data : null,
+            data: keep ? previous.data : null,
             error: error.message,
             page: previous.page,
             lastPage: previous.lastPage,
@@ -79,6 +88,16 @@ class RemoteBloc extends Bloc<LoadRemote, RemoteState> {
   final BookingApi api;
   final String endpoint;
   int _request = 0;
+  Json _lastQuery = const {};
+
+  /// Reloads the first page with the last query, keeping the current data on
+  /// screen, and completes when the new data (or an error) has arrived.
+  Future<void> refresh() async {
+    if (isClosed) return;
+    final done = stream.firstWhere((value) => !value.loading);
+    add(LoadRemote(query: _lastQuery, keepData: true));
+    await done;
+  }
 
   Future<Json> fetch(Json query) => api.request(endpoint, query: query);
 }

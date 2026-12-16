@@ -306,7 +306,8 @@ enum NotificationType {
   eventReminder('event_reminder'),
   eventRecommended('event_recommended'),
   syncFailed('sync_failed'),
-  accountReauthRequired('account_reauth_required');
+  accountReauthRequired('account_reauth_required'),
+  historyImportCompleted('history_import_completed');
 
   const NotificationType(this.wire);
 

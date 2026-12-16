@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreNotificationType.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} other{Notification}}'**
+  /// **'{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} history_import_completed{Email history ready} other{Notification}}'**
   String coreNotificationType(String value);
 
   /// No description provided for @coreOfflineTitle.

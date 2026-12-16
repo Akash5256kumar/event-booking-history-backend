@@ -83,6 +83,7 @@ class _BookingsApi extends BookingApi {
 
 class _EmailHistoryApi extends _BookingsApi {
   Object? historyRequest;
+  int accountLoads = 0;
 
   @override
   Future<Json> request(
@@ -92,6 +93,7 @@ class _EmailHistoryApi extends _BookingsApi {
     Json? query,
   }) async {
     if (path == '/connected-accounts') {
+      accountLoads++;
       return {
         'data': [
           {
@@ -100,6 +102,13 @@ class _EmailHistoryApi extends _BookingsApi {
             'email': 'asha@example.test',
             'status': 'active',
             'sync_enabled': true,
+            'latest_history_sync': {
+              'status': 'success',
+              'completed_at': null,
+              'messages_seen': 40,
+              'messages_checked': 18,
+              'bookings_created': 3,
+            },
           },
         ],
       };
@@ -268,6 +277,13 @@ void main() {
     );
     expect(api.bookingQueries.last, {'timeline': 'live'});
 
+    // Pull to refresh reloads the same tab without leaving the list.
+    final before = api.bookingQueries.length;
+    await tester.fling(find.byType(ListView).last, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(api.bookingQueries.length, before + 1);
+    expect(api.bookingQueries.last, {'timeline': 'live'});
+
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Total bookings'));
@@ -390,7 +406,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.historyRequest, {'period': 'last_7_days'});
-    expect(find.textContaining('History import queued'), findsOneWidget);
+    expect(find.text('We are processing your emails'), findsOneWidget);
+    expect(find.textContaining('notification and an email'), findsOneWidget);
+    await tester.ensureVisible(find.text('Got it'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.text('We are processing your emails'), findsNothing);
+    expect(find.text('Processing your email history…'), findsOneWidget);
+    expect(
+      find.text('18 of 40 emails checked · 3 bookings found'),
+      findsOneWidget,
+    );
+
+    // While the import runs the app checks again on its own.
+    final loads = api.accountLoads;
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(api.accountLoads, greaterThan(loads));
   });
 
   testWidgets('returns to the email step from onboarding accounts', (

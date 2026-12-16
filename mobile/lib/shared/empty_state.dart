@@ -23,42 +23,11 @@ class HubEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 36),
       child: Column(
         children: [
-          Container(
-            width: 104,
-            height: 104,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.alphaBlend(
-                    scheme.primary.withValues(alpha: .2),
-                    scheme.surface,
-                  ),
-                  Color.alphaBlend(
-                    scheme.primary.withValues(alpha: .06),
-                    scheme.surface,
-                  ),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: .16),
-                  blurRadius: 30,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Center(
-              child: HubSvgIcon(icon, size: 46, color: scheme.primary),
-            ),
-          ),
+          HubGlowIcon(icon),
           const SizedBox(height: 20),
           Text(
             title,
@@ -76,6 +45,47 @@ class HubEmptyState extends StatelessWidget {
             FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Large icon in a soft gradient circle with a glow, used by empty states and
+/// notices.
+class HubGlowIcon extends StatelessWidget {
+  const HubGlowIcon(this.icon, {this.size = 104, this.accent, super.key});
+
+  final String icon;
+  final double size;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = accent ?? scheme.primary;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(color.withValues(alpha: .2), scheme.surface),
+            Color.alphaBlend(color.withValues(alpha: .06), scheme.surface),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: .16),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Center(
+        child: HubSvgIcon(icon, size: size * .44, color: color),
       ),
     );
   }

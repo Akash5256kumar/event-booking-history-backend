@@ -16,6 +16,7 @@ class SyncLog extends Model
             'status' => SyncStatus::class,
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 

@@ -18,7 +18,10 @@ use Throwable;
 /** Runs one incremental sync for an account and records it in sync_logs. */
 class AccountSyncService
 {
-    public function __construct(private readonly EmailProviderManager $providers) {}
+    public function __construct(
+        private readonly EmailProviderManager $providers,
+        private readonly HistoryImportTracker $historyTracker,
+    ) {}
 
     /** @return SyncLog|null null when the account is not syncable (paused/disconnected/reauth) */
     public function sync(ConnectedAccount $account, string $trigger, ?EmailHistoryRange $history = null): ?SyncLog
@@ -66,6 +69,8 @@ class AccountSyncService
         ])->save();
 
         if ($history !== null) {
+            $this->historyTracker->completeIfDone($log->id); // covers empty ranges and very fast queues
+
             return $log;
         }
 

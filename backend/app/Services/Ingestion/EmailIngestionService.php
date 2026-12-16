@@ -90,6 +90,7 @@ class EmailIngestionService
                     'source_timestamp' => $message->receivedAt,
                     'status' => 'pending',
                     'is_history_import' => $history !== null,
+                    'sync_log_id' => $syncLogId,
                 ])->save();
 
                 RawIngestionRecord::query()->updateOrCreate(['source_record_id' => $record->id], [

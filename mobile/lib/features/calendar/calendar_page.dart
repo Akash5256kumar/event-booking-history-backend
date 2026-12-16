@@ -95,6 +95,7 @@ class _CalendarPageState extends State<CalendarPage> {
               child: RemoteView(
                 state: state,
                 retry: () => bloc.add(LoadRemote(query: _query())),
+                onRefresh: bloc.refresh,
                 child: () => ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [

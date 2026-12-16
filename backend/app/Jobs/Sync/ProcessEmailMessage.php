@@ -6,6 +6,7 @@ use App\Data\EmailHistoryRange;
 use App\Enums\AccountStatus;
 use App\Integrations\Email\Exceptions\ReauthRequiredException;
 use App\Models\ConnectedAccount;
+use App\Services\Accounts\HistoryImportTracker;
 use App\Services\Ingestion\EmailIngestionService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,7 +33,24 @@ class ProcessEmailMessage implements ShouldQueue
         return [30, 120, 600];
     }
 
-    public function handle(EmailIngestionService $ingestion): void
+    public function handle(EmailIngestionService $ingestion, HistoryImportTracker $tracker): void
+    {
+        $this->ingest($ingestion);
+
+        // A history import counts each listed message once it is settled, whatever the outcome.
+        if ($this->history !== null) {
+            $tracker->messageChecked($this->syncLogId);
+        }
+    }
+
+    public function failed(): void
+    {
+        if ($this->history !== null) {
+            app(HistoryImportTracker::class)->messageChecked($this->syncLogId);
+        }
+    }
+
+    private function ingest(EmailIngestionService $ingestion): void
     {
         $account = ConnectedAccount::query()->with('credential')->find($this->accountId);
         if ($account === null || $account->cursor_established_at === null

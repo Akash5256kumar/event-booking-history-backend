@@ -56,281 +56,296 @@ class _EventsPageState extends State<EventsPage> {
           void load({bool append = false}) =>
               bloc.add(LoadRemote(query: _filters(), append: append));
           final theme = Theme.of(context);
-          return CustomScrollView(
-            slivers: [
-              // Title, filters and categories scroll away with the list.
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
-                      child: Reveal(
-                        child: HubHeader(
-                          'Discover\nevents',
-                          'Find concerts, sports and meetups near you.',
+          return RefreshIndicator(
+            onRefresh: bloc.refresh,
+            child: CustomScrollView(
+              slivers: [
+                // Title, filters and categories scroll away with the list.
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        child: Reveal(
+                          child: HubHeader(
+                            'Discover\nevents',
+                            'Find concerts, sports and meetups near you.',
+                          ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: TextField(
-                                  controller: _city,
-                                  onSubmitted: (_) => load(),
-                                  textInputAction: TextInputAction.search,
-                                  decoration: const InputDecoration(
-                                    hintText: 'City',
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: TextField(
+                                    controller: _city,
+                                    onSubmitted: (_) => load(),
+                                    textInputAction: TextInputAction.search,
+                                    decoration: const InputDecoration(
+                                      hintText: 'City',
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: DropdownButtonFormField<String>(
-                                  isExpanded: true,
-                                  initialValue: _country,
-                                  style: Theme.of(context).textTheme.bodyLarge,
-                                  borderRadius: BorderRadius.circular(14),
-                                  decoration: const InputDecoration(),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'IN',
-                                      child: Text('India'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: '',
-                                      child: Text('Worldwide'),
-                                    ),
-                                  ],
-                                  onChanged: (value) {
-                                    setState(() => _country = value!);
-                                    load();
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _query,
-                            onSubmitted: (_) => load(),
-                            decoration: InputDecoration(
-                              hintText: 'Search events, artists, venues…',
-                              prefixIcon: const Center(
-                                widthFactor: 1,
-                                child: HubSvgIcon('actions/search'),
-                              ),
-                              suffixIcon: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    onPressed: load,
-                                    icon: const HubSvgIcon('actions/search'),
-                                    tooltip: 'Search events',
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 2,
+                                  child: DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    initialValue: _country,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyLarge,
+                                    borderRadius: BorderRadius.circular(14),
+                                    decoration: const InputDecoration(),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: 'IN',
+                                        child: Text('India'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: '',
+                                        child: Text('Worldwide'),
+                                      ),
+                                    ],
+                                    onChanged: (value) {
+                                      setState(() => _country = value!);
+                                      load();
+                                    },
                                   ),
-                                  IconButton(
-                                    tooltip: 'Event category',
-                                    icon: HubSvgIcon(
-                                      'actions/filter',
-                                      color: _category == null
-                                          ? null
-                                          : Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _query,
+                              onSubmitted: (_) => load(),
+                              decoration: InputDecoration(
+                                hintText: 'Search events, artists, venues…',
+                                prefixIcon: const Center(
+                                  widthFactor: 1,
+                                  child: HubSvgIcon('actions/search'),
+                                ),
+                                suffixIcon: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      onPressed: load,
+                                      icon: const HubSvgIcon('actions/search'),
+                                      tooltip: 'Search events',
                                     ),
-                                    onPressed: () => perform(context, () async {
-                                      final categories = await bloc
-                                          .categories();
-                                      if (!context.mounted) return;
-                                      final value =
-                                          await showModalBottomSheet<String>(
-                                            context: context,
-                                            builder: (sheet) => SafeArea(
-                                              child: ListView(
-                                                children: [
-                                                  ListTile(
-                                                    title: const Text(
-                                                      'All categories',
-                                                    ),
-                                                    onTap: () => Navigator.pop(
-                                                      sheet,
-                                                      '',
-                                                    ),
-                                                  ),
-                                                  for (final category
-                                                      in categories)
-                                                    ListTile(
-                                                      title: Text(
-                                                        category['name']
-                                                            as String,
+                                    IconButton(
+                                      tooltip: 'Event category',
+                                      icon: HubSvgIcon(
+                                        'actions/filter',
+                                        color: _category == null
+                                            ? null
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                      ),
+                                      onPressed: () => perform(
+                                        context,
+                                        () async {
+                                          final categories = await bloc
+                                              .categories();
+                                          if (!context.mounted) return;
+                                          final value =
+                                              await showModalBottomSheet<
+                                                String
+                                              >(
+                                                context: context,
+                                                builder: (sheet) => SafeArea(
+                                                  child: ListView(
+                                                    children: [
+                                                      ListTile(
+                                                        title: const Text(
+                                                          'All categories',
+                                                        ),
+                                                        onTap: () =>
+                                                            Navigator.pop(
+                                                              sheet,
+                                                              '',
+                                                            ),
                                                       ),
-                                                      onTap: () =>
-                                                          Navigator.pop(
-                                                            sheet,
-                                                            category['slug']
+                                                      for (final category
+                                                          in categories)
+                                                        ListTile(
+                                                          title: Text(
+                                                            category['name']
                                                                 as String,
                                                           ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
+                                                          onTap: () =>
+                                                              Navigator.pop(
+                                                                sheet,
+                                                                category['slug']
+                                                                    as String,
+                                                              ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
+                                          if (!mounted || value == null) return;
+                                          setState(
+                                            () => _category = value.isEmpty
+                                                ? null
+                                                : value,
                                           );
-                                      if (!mounted || value == null) return;
-                                      setState(
-                                        () => _category = value.isEmpty
-                                            ? null
-                                            : value,
-                                      );
-                                      load();
-                                    }),
-                                  ),
-                                ],
+                                          load();
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    SizedBox(
-                      // Grows with the label so large system text never clips.
-                      height: 72 + MediaQuery.textScalerOf(context).scale(16),
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                        children: [
-                          for (final item in [
-                            (
-                              null,
-                              'All',
-                              Theme.of(context).colorScheme.primary,
-                            ),
-                            ('music', 'Music', const Color(0xFFAF275A)),
-                            ('sports', 'Sports', const Color(0xFF0F8A6A)),
-                            ('business', 'Business', const Color(0xFF7339A5)),
-                            ('technology', 'Tech', const Color(0xFF2563EB)),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 10),
-                              child: _CategoryTile(
-                                label: item.$2,
-                                icon: _eventIcon(item.$1),
-                                color: item.$3,
-                                selected: _category == item.$1,
-                                onTap: () {
-                                  setState(() => _category = item.$1);
-                                  load();
-                                },
+                      SizedBox(
+                        // Grows with the label so large system text never clips.
+                        height: 72 + MediaQuery.textScalerOf(context).scale(16),
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                          children: [
+                            for (final item in [
+                              (
+                                null,
+                                'All',
+                                Theme.of(context).colorScheme.primary,
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Section chips hide while scrolling down and slide back in on
-              // the first scroll up, like YouTube's chip bar.
-              SliverFloatingHeader(
-                child: ColoredBox(
-                  color: theme.scaffoldBackgroundColor,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: SizedBox(
-                      height: 52,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                        children: [
-                          for (final section in const [
-                            (
-                              'trending',
-                              'Trending',
-                              Icons.local_fire_department_rounded,
-                            ),
-                            ('upcoming', 'Upcoming', Icons.event_rounded),
-                            (
-                              'recommended',
-                              'For you',
-                              Icons.auto_awesome_rounded,
-                            ),
-                            ('new', 'Newly announced', Icons.fiber_new_rounded),
-                            (
-                              'professional',
-                              'Professional',
-                              Icons.work_outline_rounded,
-                            ),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: _SectionPill(
-                                label: section.$2,
-                                icon: section.$3,
-                                selected: _section == section.$1,
-                                onTap: () =>
-                                    setState(() => _section = section.$1),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (state.data == null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: RemoteView(
-                    state: state,
-                    retry: load,
-                    child: () => const SizedBox.shrink(),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                  sliver: SliverList.list(
-                    children: [
-                      if (state.rows.isEmpty)
-                        Reveal(
-                          child: _NoEvents(
-                            onReset:
-                                _category == null &&
-                                    _city.text.trim().isEmpty &&
-                                    _query.text.trim().isEmpty
-                                ? null
-                                : () {
-                                    _city.clear();
-                                    _query.clear();
-                                    setState(() => _category = null);
+                              ('music', 'Music', const Color(0xFFAF275A)),
+                              ('sports', 'Sports', const Color(0xFF0F8A6A)),
+                              ('business', 'Business', const Color(0xFF7339A5)),
+                              ('technology', 'Tech', const Color(0xFF2563EB)),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 10),
+                                child: _CategoryTile(
+                                  label: item.$2,
+                                  icon: _eventIcon(item.$1),
+                                  color: item.$3,
+                                  selected: _category == item.$1,
+                                  onTap: () {
+                                    setState(() => _category = item.$1);
                                     load();
                                   },
-                          ),
+                                ),
+                              ),
+                          ],
                         ),
-                      for (final (index, event) in state.rows.indexed)
-                        Reveal(
-                          order: index,
-                          child: Pressable(child: _EventCard(event)),
-                        ),
-                      if (state.error != null) Text(state.error!),
-                      if (state.page < state.lastPage)
-                        TextButton(
-                          onPressed: state.loading
-                              ? null
-                              : () => load(append: true),
-                          child: const Text('Load more'),
-                        ),
+                      ),
                     ],
                   ),
                 ),
-            ],
+                // Section chips hide while scrolling down and slide back in on
+                // the first scroll up, like YouTube's chip bar.
+                SliverFloatingHeader(
+                  child: ColoredBox(
+                    color: theme.scaffoldBackgroundColor,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SizedBox(
+                        height: 52,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                          children: [
+                            for (final section in const [
+                              (
+                                'trending',
+                                'Trending',
+                                Icons.local_fire_department_rounded,
+                              ),
+                              ('upcoming', 'Upcoming', Icons.event_rounded),
+                              (
+                                'recommended',
+                                'For you',
+                                Icons.auto_awesome_rounded,
+                              ),
+                              (
+                                'new',
+                                'Newly announced',
+                                Icons.fiber_new_rounded,
+                              ),
+                              (
+                                'professional',
+                                'Professional',
+                                Icons.work_outline_rounded,
+                              ),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: _SectionPill(
+                                  label: section.$2,
+                                  icon: section.$3,
+                                  selected: _section == section.$1,
+                                  onTap: () =>
+                                      setState(() => _section = section.$1),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (state.data == null)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: RemoteView(
+                      state: state,
+                      retry: load,
+                      child: () => const SizedBox.shrink(),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    sliver: SliverList.list(
+                      children: [
+                        if (state.rows.isEmpty)
+                          Reveal(
+                            child: _NoEvents(
+                              onReset:
+                                  _category == null &&
+                                      _city.text.trim().isEmpty &&
+                                      _query.text.trim().isEmpty
+                                  ? null
+                                  : () {
+                                      _city.clear();
+                                      _query.clear();
+                                      setState(() => _category = null);
+                                      load();
+                                    },
+                            ),
+                          ),
+                        for (final (index, event) in state.rows.indexed)
+                          Reveal(
+                            order: index,
+                            child: Pressable(child: _EventCard(event)),
+                          ),
+                        if (state.error != null) Text(state.error!),
+                        if (state.page < state.lastPage)
+                          TextButton(
+                            onPressed: state.loading
+                                ? null
+                                : () => load(append: true),
+                            child: const Text('Load more'),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
@@ -861,6 +876,7 @@ class EventDetailsPage extends StatelessWidget {
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () {
           final event = bloc.state.record!;
           final source = event['source'] as Json?;

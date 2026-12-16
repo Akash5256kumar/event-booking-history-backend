@@ -10,11 +10,15 @@ class RemoteView extends StatelessWidget {
     required this.state,
     required this.retry,
     required this.child,
+    this.onRefresh,
     super.key,
   });
   final RemoteState state;
   final VoidCallback retry;
   final Widget Function() child;
+
+  /// Enables pull-to-refresh on the loaded content (a vertical scroll view).
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +40,10 @@ class RemoteView extends StatelessWidget {
         ),
       );
     }
-    return child();
+    final refresh = onRefresh;
+    return refresh == null
+        ? child()
+        : RefreshIndicator(onRefresh: refresh, child: child());
   }
 }
 

@@ -324,6 +324,7 @@ abstract final class AppIcons {
     NotificationType.eventRecommended => recommended,
     NotificationType.syncFailed => Icons.sync_problem_rounded,
     NotificationType.accountReauthRequired => Icons.key_rounded,
+    NotificationType.historyImportCompleted => Icons.mark_email_read_rounded,
   };
 
   /// Calendar item kind icon.

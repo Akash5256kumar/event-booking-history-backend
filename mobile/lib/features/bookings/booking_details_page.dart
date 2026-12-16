@@ -23,6 +23,7 @@ class BookingDetailsPage extends StatelessWidget {
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () {
           final booking = bloc.state.record!;
           final fields = <String, Object?>{

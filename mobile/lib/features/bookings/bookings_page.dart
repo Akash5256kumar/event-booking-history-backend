@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../core/network/booking_api.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/empty_state.dart';
+import '../../shared/history_import_watcher.dart';
 import '../../shared/hub_widgets.dart';
 import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
@@ -70,7 +73,7 @@ class _BookingsPageState extends State<BookingsPage> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<BookingBloc>().state;
-    return Column(
+    final page = Column(
       children: [
         SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -123,14 +126,7 @@ class _BookingsPageState extends State<BookingsPage> {
             state: state,
             retry: _load,
             child: () => RefreshIndicator(
-              onRefresh: () async {
-                final bloc = context.read<BookingBloc>();
-                final result = bloc.stream.firstWhere(
-                  (value) => !value.loading,
-                );
-                _load();
-                await result;
-              },
+              onRefresh: context.read<BookingBloc>().refresh,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -138,6 +134,7 @@ class _BookingsPageState extends State<BookingsPage> {
                   if (state.rows.isEmpty) Reveal(child: _noBookings()),
                   for (final (index, booking) in state.rows.indexed)
                     Reveal(
+                      key: ValueKey(booking['id']),
                       order: index,
                       child: Pressable(child: BookingCard(booking)),
                     ),
@@ -155,6 +152,14 @@ class _BookingsPageState extends State<BookingsPage> {
           ),
         ),
       ],
+    );
+    return RefreshOnHistoryImport(
+      onUpdate: () {
+        final bloc = context.read<BookingBloc>();
+        // Reloading after "Load more" would drop the extra pages.
+        if (bloc.state.page <= 1) unawaited(bloc.refresh());
+      },
+      child: page,
     );
   }
 

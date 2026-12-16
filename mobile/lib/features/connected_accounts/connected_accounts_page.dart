@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../shared/history_import_watcher.dart';
+import '../../shared/hub_notice.dart';
 import '../../shared/hub_widgets.dart';
 
 import '../../shared/remote_bloc.dart';
@@ -19,11 +23,11 @@ class ConnectedAccountsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final accounts = context.watch<ConnectedAccountsBloc>();
     final theme = Theme.of(context);
-    return BlocConsumer<AccountSyncBloc, RemoteState>(
+    final page = BlocConsumer<AccountSyncBloc, RemoteState>(
       listener: (context, state) {
         if (state.error != null) showMessage(context, state.error!);
         if (!state.loading && state.error == null) {
-          accounts.add(const LoadRemote());
+          accounts.add(const LoadRemote(keepData: true));
         }
       },
       builder: (context, sync) {
@@ -59,6 +63,7 @@ class ConnectedAccountsPage extends StatelessWidget {
             child: RemoteView(
               state: accounts.state,
               retry: () => accounts.add(const LoadRemote()),
+              onRefresh: accounts.refresh,
               child: () => ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
@@ -167,6 +172,10 @@ class ConnectedAccountsPage extends StatelessWidget {
           ),
         );
       },
+    );
+    return RefreshOnHistoryImport(
+      onUpdate: () => unawaited(accounts.refresh()),
+      child: page,
     );
   }
 
@@ -293,13 +302,8 @@ class ConnectedAccountsPage extends StatelessWidget {
                 child: Text(message, style: theme.textTheme.bodySmall),
               ),
             if (history != null) ...[
-              const SizedBox(height: 8),
-              Text(switch (history['status']) {
-                'running' => 'Scanning inbox history…',
-                'failed' => 'History scan failed. You can try again.',
-                _ =>
-                  'History scan finished · ${history['bookings_created'] ?? 0} bookings added so far',
-              }, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 10),
+              _HistoryStatus(history),
             ],
             if (active) ...[
               const SizedBox(height: 10),
@@ -402,9 +406,28 @@ class ConnectedAccountsPage extends StatelessWidget {
 
     final result = await actions.run('$id/sync-history', data: data);
     if (context.mounted && result?['queued'] == true) {
-      showMessage(
+      unawaited(context.read<HistoryImportWatcher?>()?.check(justQueued: true));
+      await showHubNotice(
         context,
-        'History import queued. Refresh here to check its status.',
+        icon: 'accounts/email',
+        title: 'We are processing your emails',
+        message:
+            'Your email history is being checked for bookings. This can take a few minutes, depending on how many emails you have.',
+        points: const [
+          (
+            icon: 'actions/notification',
+            text:
+                'We will send you a notification and an email as soon as it is done.',
+          ),
+          (
+            icon: 'bookings/ticket',
+            text: 'New bookings will appear in your Bookings tab on their own.',
+          ),
+          (
+            icon: 'actions/clock',
+            text: 'You can keep using the app or close it in the meantime.',
+          ),
+        ],
       );
     }
   }
@@ -455,5 +478,105 @@ class ConnectedAccountsPage extends StatelessWidget {
     if (choice != null) {
       await actions.run('$id', method: 'DELETE', data: {'delete_data': choice});
     }
+  }
+}
+
+/// Shows where the latest email history import is: still working, finished
+/// (with how many bookings were added) or failed.
+class _HistoryStatus extends StatelessWidget {
+  const _HistoryStatus(this.history);
+
+  final Json history;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final added = (history['bookings_created'] as num? ?? 0).toInt();
+    final seen = (history['messages_seen'] as num? ?? 0).toInt();
+    final checked = (history['messages_checked'] as num? ?? 0).toInt().clamp(
+      0,
+      seen,
+    );
+    final found = '$added ${added == 1 ? 'booking' : 'bookings'} found';
+    final processing = HistoryImportWatcher.isRunning(history);
+    final (icon, color, title, message) = switch (history['status']) {
+      'failed' => (
+        'status/cancelled',
+        scheme.error,
+        'History import failed',
+        'Something went wrong. Please try again.',
+      ),
+      _ when !processing => (
+        'status/completed',
+        scheme.tertiary,
+        'Email history is ready',
+        added == 0
+            ? 'No new bookings were found.'
+            : '$added new ${added == 1 ? 'booking was' : 'bookings were'} added.',
+      ),
+      _ when seen == 0 => (
+        'actions/clock',
+        scheme.primary,
+        'Looking for your emails…',
+        'This can take a few minutes. We will notify you when it is done.',
+      ),
+      _ when checked >= seen => (
+        'actions/clock',
+        scheme.primary,
+        'Reading booking details…',
+        '$seen of $seen emails checked · $found',
+      ),
+      _ => (
+        'actions/clock',
+        scheme.primary,
+        'Processing your email history…',
+        '$checked of $seen emails checked · $found',
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: .18)),
+      ),
+      child: Row(
+        children: [
+          HubSvgIcon(icon, size: 22, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(color: color),
+                ),
+                const SizedBox(height: 2),
+                Text(message, style: theme.textTheme.bodySmall),
+                if (processing && seen > 0) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: checked / seen),
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, value, _) => LinearProgressIndicator(
+                        value: value,
+                        minHeight: 6,
+                        color: color,
+                        backgroundColor: color.withValues(alpha: .14),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

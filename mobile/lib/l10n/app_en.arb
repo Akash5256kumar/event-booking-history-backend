@@ -161,7 +161,7 @@
   "coreNotAvailable": "Not available",
   "coreNotificationChannelDescription": "New bookings, changes, reminders and account alerts",
   "coreNotificationChannelName": "Booking updates",
-  "coreNotificationType": "{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} other{Notification}}",
+  "coreNotificationType": "{value, select, booking_detected{New booking} booking_modified{Booking changed} booking_cancelled{Booking cancelled} booking_reminder{Booking reminder} event_reminder{Event reminder} event_recommended{Recommended event} sync_failed{Sync problem} account_reauth_required{Account needs attention} history_import_completed{Email history ready} other{Notification}}",
   "@coreNotificationType": {
     "placeholders": {
       "value": {

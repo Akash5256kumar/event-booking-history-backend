@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\ConnectedAccount;
 use App\Models\User;
+use App\Models\UserNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -26,6 +28,7 @@ class BookingFlowTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-15 10:00', 'Asia/Kolkata'));
         $user = User::factory()->create();
         $this->withToken($user->createToken('History test')->plainTextToken);
+        Mail::fake();
 
         try {
             $this->postJson('/api/v1/connected-accounts/gmail/connect')->assertOk();
@@ -55,6 +58,11 @@ class BookingFlowTest extends TestCase
             $this->postJson("$base/sync-history", ['period' => 'last_7_days'])->assertAccepted();
             $this->assertDatabaseHas('bookings', ['booking_reference' => 'WEEK01']);
             $this->assertDatabaseMissing('bookings', ['booking_reference' => 'WEEK02']);
+            $this->getJson('/api/v1/notifications')->assertOk()
+                ->assertJsonFragment(['type' => 'history_import_completed', 'title' => 'Your email history is ready']);
+            $this->assertStringContainsString('1 new booking was added', UserNotification::query()->where('type', 'history_import_completed')->sole()->body);
+            $this->assertSame('/bookings', UserNotification::query()->where('type', 'history_import_completed')->sole()->data['route']);
+            Mail::assertSentCount(1);
 
             $this->postJson("$base/sync-history", ['period' => 'last_30_days'])->assertAccepted();
             $this->assertDatabaseHas('bookings', ['booking_reference' => 'PAST01']);
@@ -68,7 +76,9 @@ class BookingFlowTest extends TestCase
             $this->assertDatabaseCount('bookings', 5);
             $this->getJson('/api/v1/connected-accounts')->assertOk()
                 ->assertJsonPath('data.0.latest_history_sync.status', 'success')
-                ->assertJsonPath('data.0.latest_history_sync.messages_seen', 2);
+                ->assertJsonPath('data.0.latest_history_sync.messages_seen', 2)
+                ->assertJsonPath('data.0.latest_history_sync.messages_checked', 2)
+                ->assertJsonPath('data.0.latest_history_sync.completed_at', now()->toIso8601String());
 
             $this->postJson("$base/sync-history", $range)->assertAccepted();
             $this->assertDatabaseCount('bookings', 5);

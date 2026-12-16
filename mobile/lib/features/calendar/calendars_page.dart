@@ -45,6 +45,7 @@ class CalendarsPage extends StatelessWidget {
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () => ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.x5,

@@ -404,6 +404,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'event_recommended': 'Recommended event',
       'sync_failed': 'Sync problem',
       'account_reauth_required': 'Account needs attention',
+      'history_import_completed': 'Email history ready',
       'other': 'Notification',
     });
     return '$_temp0';

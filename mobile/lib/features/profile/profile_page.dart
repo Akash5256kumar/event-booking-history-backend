@@ -83,145 +83,157 @@ class ProfilePage extends StatelessWidget {
         .take(2)
         .map((part) => part.characters.first.toUpperCase())
         .join();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      children: [
-        Center(
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              CircleAvatar(
-                radius: 38,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Text(
-                  initials,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              Transform.translate(
-                offset: const Offset(8, 4),
-                child: Material(
-                  color: theme.colorScheme.surface,
-                  shape: CircleBorder(
-                    side: BorderSide(color: theme.colorScheme.outlineVariant),
-                  ),
-                  child: IconButton(
-                    onPressed: () => _edit(context, user),
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: 'Edit profile',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 9),
-        Text(
-          name,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge,
-        ),
-        Text(
-          user['email'] as String,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 10),
-        if (user['email_verified'] != true)
-          TextButton(
-            onPressed: () => _verify(context),
-            child: const Text('Verify email'),
-          ),
-        for (final item in const [
-          (
-            'Connected Accounts',
-            'Manage Gmail and Outlook',
-            HubIcon.asset('accounts/link', size: 46),
-            '/accounts',
-          ),
-          (
-            'My Preferences',
-            'Interests, city and appearance',
-            HubIcon.asset('actions/settings', size: 46),
-            '/settings',
-          ),
-          (
-            'Notifications',
-            'Reminders and alerts',
-            HubIcon.asset('actions/notification', size: 46),
-            '/notifications',
-          ),
-          (
-            'Documents',
-            'Manage your booking files',
-            HubIcon(Icons.folder_outlined, size: 46),
-            '/documents',
-          ),
-        ])
-          _ProfileRow(
-            title: item.$1,
-            subtitle: item.$2,
-            icon: item.$3,
-            onTap: () => context.push(item.$4),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 9),
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            child: ExpansionTile(
-              shape: const Border(),
-              collapsedShape: const Border(),
-              leading: const HubIcon(Icons.verified_user_outlined, size: 46),
-              title: Text('Privacy & Data', style: theme.textTheme.titleSmall),
-              subtitle: Text(
-                'Manage your account data',
-                style: theme.textTheme.bodySmall,
-              ),
+    return RefreshIndicator(
+      onRefresh: () => perform(context, () async {
+        final fresh = await context.read<BookingApi>().object('/auth/me');
+        if (context.mounted) {
+          context.read<AuthenticationBloc>().add(ReplaceUser(fresh));
+        }
+      }),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: [
+          Center(
+            child: Stack(
+              alignment: Alignment.bottomRight,
               children: [
-                ListTile(
-                  title: const Text('Export account data'),
-                  onTap: () => _export(context),
+                CircleAvatar(
+                  radius: 38,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: Text(
+                    initials,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
                 ),
-                ListTile(
-                  title: const Text('Delete account'),
-                  onTap: () => _delete(context, user),
+                Transform.translate(
+                  offset: const Offset(8, 4),
+                  child: Material(
+                    color: theme.colorScheme.surface,
+                    shape: CircleBorder(
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: IconButton(
+                      onPressed: () => _edit(context, user),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      tooltip: 'Edit profile',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-        Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 5,
+          const SizedBox(height: 9),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge,
+          ),
+          Text(
+            user['email'] as String,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          if (user['email_verified'] != true)
+            TextButton(
+              onPressed: () => _verify(context),
+              child: const Text('Verify email'),
             ),
-            leading: const HubIcon(Icons.info_outline, size: 46),
-            title: Text(
-              'About SolutionBowl',
-              style: theme.textTheme.titleSmall,
+          for (final item in const [
+            (
+              'Connected Accounts',
+              'Manage Gmail and Outlook',
+              HubIcon.asset('accounts/link', size: 46),
+              '/accounts',
             ),
-            subtitle: Text(
-              'App version ${AppInfo.version}',
-              style: theme.textTheme.bodySmall,
+            (
+              'My Preferences',
+              'Interests, city and appearance',
+              HubIcon.asset('actions/settings', size: 46),
+              '/settings',
+            ),
+            (
+              'Notifications',
+              'Reminders and alerts',
+              HubIcon.asset('actions/notification', size: 46),
+              '/notifications',
+            ),
+            (
+              'Documents',
+              'Manage your booking files',
+              HubIcon(Icons.folder_outlined, size: 46),
+              '/documents',
+            ),
+          ])
+            _ProfileRow(
+              title: item.$1,
+              subtitle: item.$2,
+              icon: item.$3,
+              onTap: () => context.push(item.$4),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                leading: const HubIcon(Icons.verified_user_outlined, size: 46),
+                title: Text(
+                  'Privacy & Data',
+                  style: theme.textTheme.titleSmall,
+                ),
+                subtitle: Text(
+                  'Manage your account data',
+                  style: theme.textTheme.bodySmall,
+                ),
+                children: [
+                  ListTile(
+                    title: const Text('Export account data'),
+                    onTap: () => _export(context),
+                  ),
+                  ListTile(
+                    title: const Text('Delete account'),
+                    onTap: () => _delete(context, user),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        if (auth.state.error != null) HubNotice(auth.state.error!, error: true),
-        TextButton(
-          onPressed: auth.state.loading ? null : () => auth.add(EndSession()),
-          child: const Text('Sign out'),
-        ),
-      ],
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 5,
+              ),
+              leading: const HubIcon(Icons.info_outline, size: 46),
+              title: Text(
+                'About SolutionBowl',
+                style: theme.textTheme.titleSmall,
+              ),
+              subtitle: Text(
+                'App version ${AppInfo.version}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (auth.state.error != null)
+            HubNotice(auth.state.error!, error: true),
+          TextButton(
+            onPressed: auth.state.loading ? null : () => auth.add(EndSession()),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -357,6 +369,7 @@ class PreferencesPage extends StatelessWidget {
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
+        onRefresh: bloc.refresh,
         child: () {
           final settings = bloc.state.record!;
           final notifications = (settings['notifications'] as Json?) ?? {};
