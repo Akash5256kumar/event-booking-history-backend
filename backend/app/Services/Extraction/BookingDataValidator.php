@@ -184,6 +184,10 @@ final class BookingDataValidator
             ? array_values(array_filter(array_map(fn ($p) => is_string($p) ? $this->cleanString($p, 120) : null, array_slice($passengers, 0, 20))))
             : [];
 
+        // Per-traveller seats and the free-form key facts.
+        $out['passenger_details'] = $this->passengerDetails($data['passenger_details'] ?? []);
+        $out['details'] = $this->details($data['details'] ?? []);
+
         // Minimum evidence for a booking.
         if ($out['title'] === null) {
             $errors['title'] = $errors['title'] ?? 'Title is required.';
@@ -199,6 +203,54 @@ final class BookingDataValidator
             && ($out['booking_reference'] !== null || $out['start_datetime'] !== null);
 
         return ['valid' => $valid, 'data' => $out, 'errors' => $errors];
+    }
+
+    /** @return list<array<string, ?string>> travellers with at least one known field */
+    private function passengerDetails(mixed $items): array
+    {
+        if (! is_array($items)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_slice($items, 0, 20) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $row = [];
+            foreach (ExtractionSchema::PASSENGER_FIELDS as $field) {
+                $row[$field] = $this->cleanString($item[$field] ?? null, $field === 'name' ? 120 : 40);
+            }
+            if (array_filter($row) !== []) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{label: string, value: string}> */
+    private function details(mixed $items): array
+    {
+        if (! is_array($items)) {
+            return [];
+        }
+        $out = [];
+        $seen = [];
+        foreach ($items as $item) {
+            $label = is_array($item) ? $this->cleanString($item['label'] ?? null, 60) : null;
+            $value = is_array($item) ? $this->cleanString($item['value'] ?? null, 300) : null;
+            $key = mb_strtolower((string) $label);
+            if ($label === null || $value === null || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = ['label' => $label, 'value' => $value];
+            if (count($out) === 25) {
+                break;
+            }
+        }
+
+        return $out;
     }
 
     private function cleanString(mixed $value, int $limit): ?string

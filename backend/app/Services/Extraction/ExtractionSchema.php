@@ -18,7 +18,7 @@ use App\Enums\PaymentStatus;
 final class ExtractionSchema
 {
     /** Bump when the prompt or schema changes; stored on extracted_data.prompt_version. */
-    public const PROMPT_VERSION = 'v1.0';
+    public const PROMPT_VERSION = 'v1.1';
 
     /** Booking-level status the source document asserts (not our lifecycle status). */
     public const SOURCE_STATUSES = ['confirmed', 'pending', 'cancelled', 'modified', 'refunded', 'partially_refunded', 'failed'];
@@ -29,7 +29,11 @@ final class ExtractionSchema
         'start_datetime', 'end_datetime', 'timezone', 'location', 'destination', 'venue', 'address',
         'price', 'currency', 'payment_status', 'source_status', 'ticket_url', 'provider_url',
         'passengers', 'seat', 'travel_class', 'billing_cycle', 'change_summary',
+        'passenger_details', 'details',
     ];
+
+    /** Fields of each `passenger_details` item. */
+    public const PASSENGER_FIELDS = ['name', 'age', 'gender', 'coach', 'seat', 'berth', 'status'];
 
     /** Recurring billing periods for subscriptions. */
     public const BILLING_CYCLES = ['weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly'];
@@ -80,6 +84,29 @@ final class ExtractionSchema
                 'travel_class' => $nullableString,
                 'billing_cycle' => $nullableEnum(self::BILLING_CYCLES),
                 'change_summary' => $nullableString + ['description' => 'For modifications/cancellations: what changed, one sentence.'],
+                'passenger_details' => [
+                    'type' => 'array',
+                    'description' => 'One item per traveller or guest, with their own seat/coach/berth as printed.',
+                    'items' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => self::PASSENGER_FIELDS,
+                        'properties' => array_fill_keys(self::PASSENGER_FIELDS, $nullableString),
+                    ],
+                ],
+                'details' => [
+                    'type' => 'array',
+                    'description' => 'Every other fact the traveller would need without reopening the email, as short label/value pairs.',
+                    'items' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => ['label', 'value'],
+                        'properties' => [
+                            'label' => ['type' => 'string', 'description' => 'Short label, e.g. "Train number", "Gate", "Room type".'],
+                            'value' => ['type' => 'string', 'description' => 'Value exactly as printed.'],
+                        ],
+                    ],
+                ],
             ],
         ];
 
@@ -104,6 +131,8 @@ final class ExtractionSchema
     {
         $booking = array_fill_keys(self::BOOKING_FIELDS, null);
         $booking['passengers'] = [];
+        $booking['passenger_details'] = [];
+        $booking['details'] = [];
 
         return $booking;
     }

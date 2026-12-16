@@ -37,6 +37,14 @@ class _BookingsApi extends BookingApi {
     'provider': 'Sandbox Airlines',
     'timeline': 'upcoming',
     'start_datetime': '2027-01-10T13:00:00Z',
+    'travel_class': 'Economy',
+    'passenger_details': [
+      {'name': 'Asha Rao', 'seat': '12A', 'status': 'Confirmed'},
+    ],
+    'details': [
+      {'label': 'Flight number', 'value': 'SB 204'},
+      {'label': 'Gate', 'value': 'B7'},
+    ],
   };
 
   @override
@@ -229,6 +237,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Booking details'), findsOneWidget);
     expect(find.text('FLOW42'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Gate'), 200);
+    expect(find.text('Asha Rao'), findsOneWidget);
+    expect(find.text('12A'), findsOneWidget);
+    expect(find.text('SB 204'), findsOneWidget);
+    expect(find.text('B7'), findsOneWidget);
     expect(find.text('My Bookings'), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

@@ -170,6 +170,7 @@ class BookingDetailsPage extends StatelessWidget {
                     ),
                 ],
               ),
+              ..._ticketSections(context, booking),
               const SizedBox(height: 14),
               Card(
                 child: Padding(
@@ -205,12 +206,7 @@ class BookingDetailsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-              for (final section in [
-                'documents',
-                'sources',
-                'status_history',
-                'reminders',
-              ])
+              for (final section in ['sources', 'status_history', 'reminders'])
                 if ((booking[section] as List? ?? []).isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(switch (section) {
@@ -243,6 +239,44 @@ class BookingDetailsPage extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Passengers, key facts and ticket files pulled from the booking email.
+  /// Each block appears only when the email actually had that information.
+  List<Widget> _ticketSections(BuildContext context, Json booking) {
+    final theme = Theme.of(context);
+    final passengers = (booking['passenger_details'] as List? ?? [])
+        .cast<Json>();
+    final facts = <(String, String)>[
+      if (booking['travel_class'] case final String value) ('Class', value),
+      if (passengers.isEmpty)
+        if (booking['seat'] case final String value) ('Seat', value),
+      if (booking['billing_cycle'] case final String value)
+        ('Billing', label(value)),
+      for (final item in (booking['details'] as List? ?? []).cast<Json>())
+        (item['label'].toString(), item['value'].toString()),
+    ];
+    final files = (booking['documents'] as List? ?? []).cast<Json>();
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(2, 18, 0, 10),
+      child: Text(text, style: theme.textTheme.titleMedium),
+    );
+    return [
+      if (passengers.isNotEmpty) ...[
+        heading(passengers.length == 1 ? 'Passenger' : 'Passengers'),
+        for (final passenger in passengers) _PassengerCard(passenger),
+      ],
+      if (facts.isNotEmpty) ...[
+        heading(
+          booking['category'] == 'travel' ? 'Trip details' : 'Booking details',
+        ),
+        _FactsGrid(facts),
+      ],
+      if (files.isNotEmpty) ...[
+        heading('Tickets & attachments'),
+        for (final file in files) _TicketFile(file),
+      ],
+    ];
   }
 
   Future<void> _dismiss(BuildContext context, BookingDetailsBloc bloc) async {
@@ -329,4 +363,223 @@ Future<void> addReminder(BuildContext context, String type, int id) async {
     await context.read<ReminderBloc>().schedule(type, id, offset);
     if (context.mounted) showMessage(context, 'Reminder scheduled.');
   });
+}
+
+class _PassengerCard extends StatelessWidget {
+  const _PassengerCard(this.passenger);
+  final Json passenger;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final about = [
+      passenger['age'],
+      passenger['gender'],
+    ].whereType<String>().join(' • ');
+    final status = passenger['status'] as String?;
+    final confirmed =
+        status != null &&
+        RegExp(r'^(CNF|CONFIRM)', caseSensitive: false).hasMatch(status);
+    final spots = [
+      for (final (key, name) in const [
+        ('coach', 'Coach'),
+        ('seat', 'Seat'),
+        ('berth', 'Berth'),
+      ])
+        if (passenger[key] case final String value) (name, value),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const HubIcon.asset('navigation/profile', size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (passenger['name'] as String?) ?? 'Passenger',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (about.isNotEmpty)
+                          Text(about, style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  if (status != null)
+                    HubPill(
+                      status,
+                      accent: confirmed
+                          ? scheme.tertiary
+                          : const Color(0xFFB7791F),
+                    ),
+                ],
+              ),
+              if (spots.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    for (final (index, (name, value)) in spots.indexed) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Color.alphaBlend(
+                              scheme.primary.withValues(alpha: .07),
+                              scheme.surface,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                name.toUpperCase(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  letterSpacing: .8,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                value,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two-column grid of label/value facts.
+class _FactsGrid extends StatelessWidget {
+  const _FactsGrid(this.facts);
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final half = (constraints.maxWidth - 16) / 2;
+            return Wrap(
+              spacing: 16,
+              children: [
+                for (final (name, value) in facts)
+                  SizedBox(
+                    // Long values (policies, addresses) take the full row.
+                    width: value.length > 28 ? constraints.maxWidth : half,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          SelectableText(
+                            value,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// An e-ticket, boarding pass or QR image kept from the email. Images are
+/// previewed inline so a QR code can be scanned straight from the app.
+class _TicketFile extends StatelessWidget {
+  const _TicketFile(this.file);
+  final Json file;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final url = file['download_url'] as String?;
+    final image = (file['mime_type'] as String? ?? '').startsWith('image/');
+    final name = (file['original_name'] as String?) ?? 'Attachment';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: url == null ? null : () => openWebLink(context, url),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (image && url != null)
+                ColoredBox(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Image.network(
+                      url,
+                      height: 220,
+                      fit: BoxFit.contain,
+                      semanticLabel: name,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ListTile(
+                leading: HubIcon(
+                  image
+                      ? Icons.qr_code_2_rounded
+                      : Icons.picture_as_pdf_outlined,
+                  size: 42,
+                ),
+                title: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+                subtitle: Text(
+                  label(file['document_type']),
+                  style: theme.textTheme.bodySmall,
+                ),
+                trailing: const HubSvgIcon('actions/download', size: 22),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

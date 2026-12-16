@@ -5,9 +5,11 @@ namespace App\Jobs\Processing;
 use App\Contracts\BookingExtractionInterface;
 use App\Enums\DocumentStatus;
 use App\Enums\SourceType;
+use App\Models\Booking;
 use App\Models\SourceRecord;
 use App\Models\SyncLog;
 use App\Services\Bookings\BookingUpsertService;
+use App\Services\Bookings\EmailAttachmentArchiver;
 use App\Services\Bookings\UpsertResult;
 use App\Services\Extraction\AttachmentTextExtractor;
 use App\Services\Extraction\ExtractionSchema;
@@ -49,7 +51,7 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
         return [(new WithoutOverlapping('source-extraction:'.$this->sourceRecordId))->releaseAfter(30)->expireAfter(150)];
     }
 
-    public function handle(BookingExtractionInterface $extractor, BookingUpsertService $bookings, AttachmentTextExtractor $textExtractor): void
+    public function handle(BookingExtractionInterface $extractor, BookingUpsertService $bookings, AttachmentTextExtractor $textExtractor, EmailAttachmentArchiver $archiver): void
     {
         $source = SourceRecord::query()->with(['raw', 'document', 'sourceMessage.connectedAccount', 'user.profile'])->find($this->sourceRecordId);
         if ($source === null || ! in_array($source->status, ['pending', 'processing', 'failed'], true)) {
@@ -108,7 +110,8 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
             default => 'valid',
         };
 
-        DB::transaction(function () use ($source, $document, $result, $classification, $isBooking, $confidence, $valid, $status, $bookings): void {
+        $savedBookingId = null;
+        DB::transaction(function () use ($source, $document, $result, $classification, $isBooking, $confidence, $valid, $status, $bookings, &$savedBookingId): void {
             $extraction = $source->extractions()->create([
                 'ai_provider' => config('booking.ai.provider'), 'model' => $result['model'] ?? null,
                 'prompt_version' => ExtractionSchema::PROMPT_VERSION, 'classification' => $classification,
@@ -133,7 +136,16 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
             $source->update(['status' => $status === 'ignored' ? 'ignored' : 'processed']);
             $document?->update(['booking_id' => $bookingId, 'processing_status' => $bookingId ? DocumentStatus::Processed : DocumentStatus::NeedsReview]);
+            $savedBookingId = $bookingId;
         });
+
+        // Keep the email's tickets/QR codes with the booking (uploaded documents are already stored).
+        if ($savedBookingId !== null && $document === null && ($raw?->attachments_meta ?? []) !== []) {
+            $booking = Booking::query()->find($savedBookingId);
+            if ($booking !== null) {
+                $archiver->archive($booking, $raw->attachments_meta);
+            }
+        }
     }
 
     public function failed(): void

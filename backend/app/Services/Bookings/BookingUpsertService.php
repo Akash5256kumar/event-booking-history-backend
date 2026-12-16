@@ -41,7 +41,10 @@ final class BookingUpsertService
         'payment_status', 'ticket_url', 'provider_url', 'timezone',
     ];
 
-    private const METADATA_FIELDS = ['passengers', 'seat', 'travel_class', 'billing_cycle'];
+    private const METADATA_FIELDS = ['passengers', 'seat', 'travel_class', 'billing_cycle', 'passenger_details', 'details'];
+
+    /** Metadata a later email may refresh (e.g. a chart-prepared mail adds berths). */
+    private const REFRESHABLE_METADATA = ['seat', 'passenger_details'];
 
     public function __construct(private readonly BookingMatcher $matcher) {}
 
@@ -362,9 +365,18 @@ final class BookingUpsertService
 
     private function metadata(array $existing, array $data): array
     {
+        // Key facts merge by label, so a short follow-up email updates values without dropping the rest.
+        if (! empty($data['details'])) {
+            $merged = [];
+            foreach ([...(array) ($existing['details'] ?? []), ...$data['details']] as $item) {
+                $merged[mb_strtolower((string) ($item['label'] ?? ''))] = $item;
+            }
+            $existing['details'] = array_values(array_slice($merged, 0, 40));
+            unset($data['details']);
+        }
         foreach (self::METADATA_FIELDS as $field) {
             $value = $data[$field] ?? null;
-            if ($value !== null && $value !== [] && ! isset($existing[$field])) {
+            if ($value !== null && $value !== [] && (! isset($existing[$field]) || in_array($field, self::REFRESHABLE_METADATA, true))) {
                 $existing[$field] = $value;
             }
         }

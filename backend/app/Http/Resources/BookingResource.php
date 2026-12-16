@@ -35,6 +35,13 @@ class BookingResource extends JsonResource
             'confidence_score' => $this->confidence_score,
             'ticket_url' => $this->ticket_url,
             'provider_url' => $this->provider_url,
+            // Travel extras pulled from the email; any of these may be empty.
+            'seat' => $this->metadata['seat'] ?? null,
+            'travel_class' => $this->metadata['travel_class'] ?? null,
+            'billing_cycle' => $this->metadata['billing_cycle'] ?? null,
+            'passengers' => $this->metadata['passengers'] ?? [],
+            'passenger_details' => $this->metadata['passenger_details'] ?? [],
+            'details' => $this->metadata['details'] ?? [],
             'documents_count' => $this->documents_count,
             'sources_count' => $this->sources_count,
             'linked_event_id' => $this->eventLinks->first()?->event_id,

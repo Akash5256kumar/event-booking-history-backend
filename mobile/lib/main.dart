@@ -385,7 +385,8 @@ class _Navigation extends StatelessWidget {
       body: isDetail
           ? child
           : SafeArea(
-              child: selected <= 0
+              // Home and Events draw their own scrolling headers.
+              child: selected <= 0 || selected == 2
                   ? child
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
