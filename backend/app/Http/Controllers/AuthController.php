@@ -95,7 +95,7 @@ class AuthController extends Controller
         $this->normalizeEmail($request);
         $data = $request->validate(['email' => 'required|email|max:254']);
         $user = User::query()->where('email', $data['email'])->first();
-        if ($user?->password !== null) {
+        if ($user !== null) {
             $codes->send($user, VerificationCode::PURPOSE_PASSWORD_RESET);
         }
 
@@ -111,11 +111,14 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|max:72|confirmed',
         ]);
         $user = User::query()->where('email', $data['email'])->first();
-        if ($user?->password === null) {
+        if ($user === null) {
             throw new ApiException('CODE_EXPIRED', 'Request a new verification code.', 410);
         }
         $codes->consume($user, VerificationCode::PURPOSE_PASSWORD_RESET, $data['code'], function (User $locked) use ($data) {
             $locked->update(['password' => $data['password']]);
+            if ($locked->email_verified_at === null) {
+                $locked->forceFill(['email_verified_at' => now()])->save();
+            }
             $locked->tokens()->delete();
         });
 
