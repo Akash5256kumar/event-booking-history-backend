@@ -35,8 +35,9 @@ class SocialAuthController extends Controller
                 if (! in_array($claims['email_verified'] ?? null, [true, 'true'], true) || ! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
                     throw new ApiException('INVALID_CREDENTIALS', 'The provider did not supply a verified email address.', 401);
                 }
-                if (User::query()->where('email', $email)->exists()) {
-                    throw new ApiException('CONFLICT', 'Use your existing sign-in method for this email address.', 409);
+                $existing = User::query()->where('email', $email)->lockForUpdate()->first();
+                if ($existing !== null) {
+                    return [$this->linkIdentity($existing, $column, $claims['sub']), false];
                 }
                 $name = $data['name'] ?? (is_string($claims['name'] ?? null) ? $claims['name'] : strstr($email, '@', true));
                 $user = User::query()->create(['name' => mb_substr($name, 0, 120), 'email' => $email, $column => $claims['sub']]);
@@ -49,5 +50,27 @@ class SocialAuthController extends Controller
         }
 
         return ApiResponse::success([...$auth->session($user, $data['device_name']), 'is_new_user' => $new]);
+    }
+
+    /**
+     * Links a provider identity to an account that already uses the provider's verified email.
+     *
+     * The provider has proven ownership of the email. If the account never verified that email,
+     * whoever registered it may not own the address, so its password and sessions are revoked.
+     */
+    private function linkIdentity(User $user, string $column, string $subject): User
+    {
+        if ($user->{$column} !== null && $user->{$column} !== $subject) {
+            throw new ApiException('CONFLICT', 'This email is linked to a different account with this provider.', 409);
+        }
+
+        if ($user->email_verified_at === null) {
+            $user->tokens()->delete();
+            $user->forceFill(['password' => null, 'remember_token' => null, 'email_verified_at' => now()]);
+        }
+
+        $user->forceFill([$column => $subject])->save();
+
+        return $user;
     }
 }
