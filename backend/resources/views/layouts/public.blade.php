@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') | SolutionBowl</title>
+    <title>@yield('title') | Tracely</title>
     <style>
         :root { color-scheme: light; }
         body { margin: 0; color: #17233b; background: #f5f7fb; font: 1rem/1.65 system-ui, sans-serif; }
@@ -26,7 +26,7 @@
 <body>
     <header>
         <div class="container">
-            <a href="{{ route('home', absolute: false) }}">SolutionBowl</a>
+            <a href="{{ route('home', absolute: false) }}">Tracely</a>
         </div>
     </header>
 
@@ -38,6 +38,7 @@
         <nav class="container" aria-label="Legal">
             <a href="{{ route('privacy-policy', absolute: false) }}">Privacy Policy</a>
             <a href="{{ route('terms-and-conditions', absolute: false) }}">Terms &amp; Conditions</a>
+            <a href="{{ route('delete-account', absolute: false) }}">Delete account</a>
         </nav>
     </footer>
 </body>

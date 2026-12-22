@@ -11,7 +11,7 @@ class PublicPagesTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk()
-            ->assertSee('SolutionBowl')
+            ->assertSee('Tracely')
             ->assertSee('href="/privacy-policy"', false)
             ->assertSee('href="/terms-and-conditions"', false)
             ->assertCookieMissing(config('session.cookie'));
@@ -30,6 +30,17 @@ class PublicPagesTest extends TestCase
         $this->get('/terms-and-conditions')->assertOk()
             ->assertSee('<h1>Terms &amp; Conditions</h1>', false)
             ->assertSee('mailto:support@example.com')
+            ->assertCookieMissing(config('session.cookie'));
+    }
+
+    public function test_guests_can_open_the_account_deletion_page(): void
+    {
+        config(['app.support_email' => 'support@example.com']);
+
+        $this->get('/delete-account')->assertOk()
+            ->assertSee('<h1>Delete your Tracely account</h1>', false)
+            ->assertSee('Privacy &amp; Data', false)
+            ->assertSee('mailto:support@example.com', false)
             ->assertCookieMissing(config('session.cookie'));
     }
 }
