@@ -208,7 +208,7 @@ void main() {
       find.text('All your bookings\n& events in one place'),
       findsOneWidget,
     );
-    expect(find.byType(BrandMark), findsNothing);
+    expect(find.byType(BrandMark), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to see your bookings'), findsOneWidget);
-    expect(find.byType(BrandMark), findsNothing);
+    expect(find.byType(BrandMark), findsOneWidget);
     expect(preferences.introSeen, isTrue);
   });
 

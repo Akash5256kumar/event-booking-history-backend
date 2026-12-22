@@ -21,7 +21,10 @@ abstract final class AppSpacing {
   static const double listGap = 12.0;
 
   /// Standard page padding.
-  static const EdgeInsets screen = EdgeInsets.symmetric(horizontal: screenMargin, vertical: x4);
+  static const EdgeInsets screen = EdgeInsets.symmetric(
+    horizontal: screenMargin,
+    vertical: x4,
+  );
 
   /// Card inner padding.
   static const EdgeInsets card = EdgeInsets.all(x4);

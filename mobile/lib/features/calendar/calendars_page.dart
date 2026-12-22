@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../shared/google_review_notice.dart';
 import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
@@ -65,6 +66,7 @@ class CalendarsPage extends StatelessWidget {
             ],
             FilledButton.tonalIcon(
               onPressed: () => perform(context, () async {
+                if (!await confirmGoogleReviewNotice(context)) return;
                 final result = await bloc.api.object(
                   '/calendars/google/connect',
                   method: 'POST',
@@ -152,7 +154,7 @@ class CalendarsPage extends StatelessWidget {
         builder: (dialog) => AlertDialog(
           title: const Text('Disconnect Google Calendar?'),
           content: const Text(
-            'Imported calendar entries will be removed from Booking Hub.',
+            'Imported calendar entries will be removed from Tracely.',
           ),
           actions: [
             TextButton(

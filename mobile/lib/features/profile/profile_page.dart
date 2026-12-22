@@ -216,7 +216,7 @@ class ProfilePage extends StatelessWidget {
               ),
               leading: const HubIcon(Icons.info_outline, size: 46),
               title: Text(
-                'About SolutionBowl',
+                'About Tracely',
                 style: theme.textTheme.titleSmall,
               ),
               subtitle: Text(
@@ -309,7 +309,7 @@ class ProfilePage extends StatelessWidget {
     final data = await showDialog<Json>(
       context: context,
       builder: (_) => _InputDialog(
-        title: 'Delete your Booking Hub account',
+        title: 'Delete your Tracely account',
         description:
             'This permanently removes your account and imported data. Type DELETE to confirm.',
         fields: {
@@ -573,8 +573,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       const SizedBox(height: 6),
                       Text(
                         [
-                          'Set up SolutionBowl\nin 3 easy steps',
-                          'How will you use\nSolutionBowl?',
+                          'Set up Tracely\nin 3 easy steps',
+                          'How will you use\nTracely?',
                           'Connect your\nemail accounts',
                         ][_step],
                         style: theme.textTheme.headlineLarge,
@@ -773,7 +773,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'SolutionBowl checks your inbox for bookings. You can choose to import older bookings after connecting.',
+                                    'Tracely checks your inbox for bookings. You can choose to import older bookings after connecting.',
                                     style: theme.textTheme.bodySmall,
                                   ),
                                 ),
@@ -1065,7 +1065,7 @@ class _ConnectEmailCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [
             Color.lerp(scheme.primary, Colors.white, .15)!,
-            const Color(0xFFB23C00),
+            Color.lerp(scheme.primary, Colors.black, .2)!,
           ],
         ),
         boxShadow: [

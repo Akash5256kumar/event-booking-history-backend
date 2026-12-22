@@ -10,8 +10,11 @@ abstract final class StatusTones {
   static StatusTone bookingStatus(BookingStatus status) => switch (status) {
     BookingStatus.confirmed || BookingStatus.completed => StatusTone.success,
     BookingStatus.active => StatusTone.info,
-    BookingStatus.detected || BookingStatus.pendingVerification => StatusTone.attention,
-    BookingStatus.modified || BookingStatus.partiallyRefunded || BookingStatus.refunded => StatusTone.warning,
+    BookingStatus.detected ||
+    BookingStatus.pendingVerification => StatusTone.attention,
+    BookingStatus.modified ||
+    BookingStatus.partiallyRefunded ||
+    BookingStatus.refunded => StatusTone.warning,
     BookingStatus.cancelled || BookingStatus.failed => StatusTone.danger,
     BookingStatus.unknown => StatusTone.neutral,
   };
@@ -20,7 +23,8 @@ abstract final class StatusTones {
   static StatusTone paymentStatus(PaymentStatus status) => switch (status) {
     PaymentStatus.paid => StatusTone.success,
     PaymentStatus.pending => StatusTone.attention,
-    PaymentStatus.refunded || PaymentStatus.partiallyRefunded => StatusTone.warning,
+    PaymentStatus.refunded ||
+    PaymentStatus.partiallyRefunded => StatusTone.warning,
     PaymentStatus.failed => StatusTone.danger,
     PaymentStatus.unknown => StatusTone.neutral,
   };
@@ -42,12 +46,14 @@ abstract final class StatusTones {
   };
 
   /// Tone for a document processing status.
-  static StatusTone documentStatus(DocumentProcessingStatus status) => switch (status) {
-    DocumentProcessingStatus.uploaded || DocumentProcessingStatus.processing => StatusTone.info,
-    DocumentProcessingStatus.processed => StatusTone.success,
-    DocumentProcessingStatus.needsReview => StatusTone.attention,
-    DocumentProcessingStatus.failed => StatusTone.danger,
-  };
+  static StatusTone documentStatus(DocumentProcessingStatus status) =>
+      switch (status) {
+        DocumentProcessingStatus.uploaded ||
+        DocumentProcessingStatus.processing => StatusTone.info,
+        DocumentProcessingStatus.processed => StatusTone.success,
+        DocumentProcessingStatus.needsReview => StatusTone.attention,
+        DocumentProcessingStatus.failed => StatusTone.danger,
+      };
 
   /// Tone for a public event status.
   static StatusTone eventStatus(EventStatus status) => switch (status) {
@@ -58,18 +64,20 @@ abstract final class StatusTones {
   };
 
   /// Timeline tone colours from [palette] (Spec §14).
-  static ToneColors timeline(AppPalette palette, BookingTimeline timeline) => switch (timeline) {
-    BookingTimeline.upcoming => palette.timelineUpcoming,
-    BookingTimeline.live => palette.timelineLive,
-    BookingTimeline.past => palette.timelinePast,
-    BookingTimeline.cancelled => palette.timelineCancelled,
-    BookingTimeline.unscheduled => palette.timelineUnscheduled,
-  };
+  static ToneColors timeline(AppPalette palette, BookingTimeline timeline) =>
+      switch (timeline) {
+        BookingTimeline.upcoming => palette.timelineUpcoming,
+        BookingTimeline.live => palette.timelineLive,
+        BookingTimeline.past => palette.timelinePast,
+        BookingTimeline.cancelled => palette.timelineCancelled,
+        BookingTimeline.unscheduled => palette.timelineUnscheduled,
+      };
 
   /// Calendar marker colour — bookings vs public events vs calendar entries (Spec §17).
-  static Color calendarMarker(AppPalette palette, CalendarItemKind kind) => switch (kind) {
-    CalendarItemKind.booking => palette.markerBooking,
-    CalendarItemKind.event => palette.markerEvent,
-    CalendarItemKind.calendarEntry => palette.markerCalendarEntry,
-  };
+  static Color calendarMarker(AppPalette palette, CalendarItemKind kind) =>
+      switch (kind) {
+        CalendarItemKind.booking => palette.markerBooking,
+        CalendarItemKind.event => palette.markerEvent,
+        CalendarItemKind.calendarEntry => palette.markerCalendarEntry,
+      };
 }

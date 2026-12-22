@@ -3,6 +3,9 @@
 abstract final class AppAssets {
   static const String _images = 'assets/images';
 
-  /// Original SolutionBowl logo for the Home header.
+  /// Tracely logo (ticket mark + wordmark) for light backgrounds.
   static const String logo = '$_images/logo.png';
+
+  /// Tracely logo with a light wordmark for dark backgrounds.
+  static const String logoDark = '$_images/logo_dark.png';
 }

@@ -8,72 +8,74 @@ import 'app_typography.dart';
 abstract final class AppTheme {
   static final ColorScheme _lightScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFD84800),
+        seedColor: AppColors.accentLight,
         brightness: Brightness.light,
       ).copyWith(
-        primary: const Color(0xFFD84800),
+        primary: AppColors.accentLight,
         onPrimary: AppColors.white,
-        primaryContainer: const Color(0xFFFFEDD8),
-        onPrimaryContainer: const Color(0xFF4C2109),
-        secondary: const Color(0xFFB94B32),
+        primaryContainer: AppColors.accentTintLight,
+        onPrimaryContainer: AppColors.onAccentTintLight,
+        secondary: AppColors.warningLight,
         onSecondary: AppColors.white,
-        secondaryContainer: const Color(0xFFFFE7DC),
-        onSecondaryContainer: AppColors.slate900,
-        tertiary: const Color(0xFF08796D),
+        secondaryContainer: AppColors.warningTintLight,
+        onSecondaryContainer: AppColors.textPrimaryLight,
+        tertiary: AppColors.successLight,
+        onTertiary: AppColors.white,
         error: AppColors.red600,
         onError: AppColors.white,
-        surface: AppColors.white,
-        onSurface: AppColors.slate900,
-        onSurfaceVariant: AppColors.slate500,
-        surfaceContainerLowest: AppColors.white,
-        surfaceContainerLow: AppColors.slate50,
-        surfaceContainer: AppColors.slate100,
-        surfaceContainerHigh: AppColors.slate100,
-        surfaceContainerHighest: AppColors.slate200,
-        outline: AppColors.slate300,
-        outlineVariant: AppColors.slate200,
+        surface: AppColors.surfaceRaisedLight,
+        onSurface: AppColors.textPrimaryLight,
+        onSurfaceVariant: AppColors.textSecondaryLight,
+        surfaceContainerLowest: AppColors.backgroundLight,
+        surfaceContainerLow: AppColors.surfaceLight,
+        surfaceContainer: AppColors.surfaceLight,
+        surfaceContainerHigh: AppColors.surfaceLight,
+        surfaceContainerHighest: AppColors.borderLight,
+        outline: AppColors.outlineLight,
+        outlineVariant: AppColors.borderLight,
       );
 
   static final ColorScheme _darkScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFD84800),
+        seedColor: AppColors.accentDark,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: const Color(0xFFFFB77E),
-        onPrimary: const Color(0xFF371600),
-        primaryContainer: const Color(0xFF532900),
-        onPrimaryContainer: AppColors.indigo50,
-        secondary: AppColors.amber300,
-        onSecondary: AppColors.slate900,
-        secondaryContainer: const Color(0xFF451A03),
-        onSecondaryContainer: AppColors.amber100,
-        tertiary: const Color(0xFF62D6C3),
+        primary: AppColors.accentDark,
+        onPrimary: AppColors.textPrimaryLight,
+        primaryContainer: AppColors.accentTintDark,
+        onPrimaryContainer: AppColors.onAccentTintDark,
+        secondary: AppColors.warningDark,
+        onSecondary: AppColors.textPrimaryLight,
+        secondaryContainer: const Color(0xFF3A2A08),
+        onSecondaryContainer: AppColors.textPrimaryDark,
+        tertiary: AppColors.successDark,
+        onTertiary: AppColors.textPrimaryLight,
         error: AppColors.red400,
-        onError: AppColors.slate900,
-        surface: AppColors.slate900,
-        onSurface: AppColors.slate50,
-        onSurfaceVariant: AppColors.slate400,
-        surfaceContainerLowest: AppColors.slate950,
-        surfaceContainerLow: AppColors.slate850,
-        surfaceContainer: AppColors.slate850,
-        surfaceContainerHigh: AppColors.slate800,
-        surfaceContainerHighest: AppColors.slate700,
-        outline: AppColors.slate600,
-        outlineVariant: AppColors.slate800,
+        onError: AppColors.textPrimaryLight,
+        surface: AppColors.surfaceRaisedDark,
+        onSurface: AppColors.textPrimaryDark,
+        onSurfaceVariant: AppColors.textSecondaryDark,
+        surfaceContainerLowest: AppColors.backgroundDark,
+        surfaceContainerLow: AppColors.surfaceDark,
+        surfaceContainer: AppColors.surfaceDark,
+        surfaceContainerHigh: AppColors.surfaceRaisedDark,
+        surfaceContainerHighest: AppColors.borderDark,
+        outline: AppColors.outlineDark,
+        outlineVariant: AppColors.borderDark,
       );
 
   /// Light theme.
   static final ThemeData light = _build(
     _lightScheme,
     AppPalette.light,
-    const Color(0xFFFAF9F9),
+    AppColors.backgroundLight,
   );
 
   /// Dark theme.
   static final ThemeData dark = _build(
     _darkScheme,
     AppPalette.dark,
-    AppColors.slate950,
+    AppColors.backgroundDark,
   );
 
   static ThemeData _build(
@@ -125,18 +127,15 @@ abstract final class AppTheme {
           color: scheme.onSurface,
         ),
       ),
-      // Soft, slightly warm lift on every card; dark mode stays flat.
+      // Flat cards: surface fill with a hairline border.
       cardTheme: CardThemeData(
-        color: scheme.surface,
-        elevation: scheme.brightness == Brightness.light ? 3 : 1,
-        shadowColor: scheme.brightness == Brightness.light
-            ? const Color(0x2E2A1A14)
-            : Colors.black,
+        color: palette.cardSurface,
+        elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: BorderSide(color: palette.cardBorder.withValues(alpha: .6)),
+          side: BorderSide(color: palette.cardBorder),
         ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(

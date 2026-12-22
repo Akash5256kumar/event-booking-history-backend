@@ -17,7 +17,7 @@ abstract final class AppConfig {
   );
   static const String _appName = String.fromEnvironment(
     'APP_NAME',
-    defaultValue: 'SolutionBowl',
+    defaultValue: 'Tracely',
   );
   static const bool _useMockApi = bool.fromEnvironment('USE_MOCK_API');
   static const bool _firebaseEnabled = bool.fromEnvironment(
@@ -26,6 +26,11 @@ abstract final class AppConfig {
   );
   static const bool _googleSignInEnabled = bool.fromEnvironment(
     'GOOGLE_SIGN_IN_ENABLED',
+    defaultValue: true,
+  );
+  static const bool _googleReviewPending = bool.fromEnvironment(
+    'GOOGLE_REVIEW_PENDING',
+    defaultValue: true,
   );
   static const bool _appleSignInEnabled = bool.fromEnvironment(
     'APPLE_SIGN_IN_ENABLED',
@@ -35,6 +40,8 @@ abstract final class AppConfig {
   /// `id_token` the backend can verify (POST /auth/social/google).
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '527549081819-o135eg5bg2elfphbju1pvh9d705ii0t7.apps.googleusercontent.com',
   );
 
   /// iOS OAuth client id (optional if `GIDClientID` is set in Info.plist).
@@ -99,7 +106,7 @@ abstract final class AppConfig {
   /// Base URL including `/api/v1`, no trailing slash.
   static String get apiBaseUrl => _apiBaseUrlOverride ?? _apiBaseUrl;
 
-  /// Display name (branding). Default "SolutionBowl".
+  /// Display name (branding). Default "Tracely".
   static String get appName => _appName;
 
   /// When true, features register their Mock datasources (tests / UI dev ONLY).
@@ -113,6 +120,12 @@ abstract final class AppConfig {
   /// Google Sign-In button is shown only when true (no dead buttons).
   static bool get googleSignInEnabled =>
       _googleOverride ?? _googleSignInEnabled;
+
+  /// While Google has not finished verifying the OAuth app, Google shows an
+  /// "unverified app" notice. When true, the app explains it before opening
+  /// Google. Build with `--dart-define=GOOGLE_REVIEW_PENDING=false` once the
+  /// verification is approved.
+  static bool get googleReviewPending => _googleReviewPending;
 
   /// Apple Sign-In flag as configured.
   static bool get appleSignInEnabled => _appleOverride ?? _appleSignInEnabled;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/constants/app_assets.dart';
+import '../core/constants/app_config.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 38});
@@ -9,12 +10,14 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-    AppAssets.logo,
+    Theme.of(context).brightness == Brightness.dark
+        ? AppAssets.logoDark
+        : AppAssets.logo,
     height: size,
     fit: BoxFit.contain,
     alignment: Alignment.centerLeft,
     cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
-    semanticLabel: 'SolutionBowl',
+    semanticLabel: AppConfig.appName,
   );
 }
 

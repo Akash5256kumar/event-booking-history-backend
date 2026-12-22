@@ -340,7 +340,7 @@ class _Navigation extends StatelessWidget {
     '/profile',
   ];
   static const titles = [
-    'SolutionBowl',
+    'Tracely',
     'My bookings',
     'Discover\nevents',
     'Your\ncalendar',
@@ -434,46 +434,18 @@ class _Splash extends StatelessWidget {
   const _Splash();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: const Image(
-                      image: AssetImage('assets/images/travel_onboarding.jpg'),
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Track bookings.\nDiscover events.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Stay organised, all in one place.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 28),
-                  const SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
-                  ),
-                ],
-              ),
-            ),
+  Widget build(BuildContext context) => const Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BrandMark(size: 72),
+          SizedBox(height: 28),
+          SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
           ),
-        ),
+        ],
       ),
     ),
   );

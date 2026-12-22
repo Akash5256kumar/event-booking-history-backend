@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../shared/google_review_notice.dart';
 import '../../shared/history_import_watcher.dart';
 import '../../shared/hub_notice.dart';
 import '../../shared/hub_widgets.dart';
@@ -135,6 +136,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                                   context,
                                   actions,
                                   '${provider.$1}/connect',
+                                  google: provider.$1 == 'gmail',
                                 ),
                         ),
                       ),
@@ -244,7 +246,12 @@ class ConnectedAccountsPage extends StatelessWidget {
                         case 'disconnect':
                           await _disconnect(context, actions, id);
                         case 'reconnect':
-                          await _authorize(context, actions, '$id/reconnect');
+                          await _authorize(
+                            context,
+                            actions,
+                            '$id/reconnect',
+                            google: provider == 'gmail',
+                          );
                         default:
                           await actions.run('$id/$value');
                       }
@@ -438,8 +445,11 @@ class ConnectedAccountsPage extends StatelessWidget {
   Future<void> _authorize(
     BuildContext context,
     AccountSyncBloc actions,
-    String path,
-  ) async {
+    String path, {
+    bool google = false,
+  }) async {
+    if (google && !await confirmGoogleReviewNotice(context)) return;
+    if (!context.mounted) return;
     final result = await actions.run(path);
     if (!context.mounted) return;
     if (result?['authorization_url'] case final String url) {

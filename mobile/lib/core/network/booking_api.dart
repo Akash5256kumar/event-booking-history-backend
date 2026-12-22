@@ -51,7 +51,7 @@ class BookingApi {
     final data = await object(
       endpoint,
       method: 'POST',
-      data: {...fields, 'device_name': 'Booking Hub mobile'},
+      data: {...fields, 'device_name': 'Tracely mobile'},
     );
     final token = data['token'] as String;
     await _storage.write(key: _sessionKey, value: token);

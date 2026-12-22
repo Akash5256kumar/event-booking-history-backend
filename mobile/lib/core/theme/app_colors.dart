@@ -5,6 +5,45 @@ import 'package:flutter/material.dart';
 ///
 /// Branding: change these values to re-skin the app (Spec: branding configurable).
 abstract final class AppColors {
+  // Tracely design tokens (light / dark). Theme roles are built from these.
+  static const Color backgroundLight = Color(0xFFFFFFFF);
+  static const Color backgroundDark = Color(0xFF0E0D12);
+  static const Color surfaceLight = Color(0xFFF6F5F8);
+  static const Color surfaceDark = Color(0xFF18161E);
+  static const Color surfaceRaisedLight = Color(0xFFFFFFFF);
+  static const Color surfaceRaisedDark = Color(0xFF221F2A);
+  static const Color textPrimaryLight = Color(0xFF16131B);
+  static const Color textPrimaryDark = Color(0xFFF4F1F7);
+  static const Color textSecondaryLight = Color(0xFF5F5966);
+  static const Color textSecondaryDark = Color(0xFFA8A1B0);
+  static const Color borderLight = Color(0xFFE7E3EA);
+  static const Color borderDark = Color(0xFF2C2833);
+  static const Color accentLight = Color(0xFFE2412B);
+  static const Color accentDark = Color(0xFFFF6A52);
+  static const Color highlight = Color(0xFFFFD23F);
+  static const Color successLight = Color(0xFF1E9E62);
+  static const Color successDark = Color(0xFF3CCB85);
+  static const Color warningLight = Color(0xFFD98A00);
+  static const Color warningDark = Color(0xFFF2B33D);
+
+  // Category tints (10% fill behind the icon only).
+  static const Color categoryMovie = Color(0xFFE2412B);
+  static const Color categoryConcert = Color(0xFF8B5CF6);
+  static const Color categoryConference = Color(0xFF2563EB);
+  static const Color categoryTravel = Color(0xFF0EA5A4);
+  static const Color categoryDining = Color(0xFFD97706);
+  static const Color categoryStay = Color(0xFFDB2777);
+
+  // Tints derived from the tokens (containers, chips, stronger outlines).
+  static const Color accentTintLight = Color(0xFFFCE9E6);
+  static const Color accentTintDark = Color(0xFF3A1D19);
+  static const Color onAccentTintLight = Color(0xFF7A1F12);
+  static const Color onAccentTintDark = Color(0xFFFFD9D2);
+  static const Color successTintLight = Color(0xFFE3F5EC);
+  static const Color warningTintLight = Color(0xFFFBF0DC);
+  static const Color outlineLight = Color(0xFFB9B2BF);
+  static const Color outlineDark = Color(0xFF4A4452);
+
   // Brand — deep indigo primary, warm amber accent.
   static const Color indigo900 = Color(0xFF1E1B4B);
   static const Color indigo700 = Color(0xFF3730A3);
@@ -66,7 +105,7 @@ abstract final class AppColors {
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [indigo900, indigo600, indigo500],
+    colors: [accentLight, accentDark],
   );
 
   /// Scrim behind overlays (LoadingOverlay).
@@ -105,13 +144,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.skeletonHighlight,
     required this.cardBorder,
     required this.mutedText,
+    required this.cardSurface,
+    required this.highlight,
   });
 
   /// Status tones.
   final ToneColors info, attention, warning, danger, success, neutral;
 
   /// Booking timeline tones (Spec §14: upcoming / live / past / cancelled).
-  final ToneColors timelineUpcoming, timelineLive, timelinePast, timelineCancelled, timelineUnscheduled;
+  final ToneColors timelineUpcoming,
+      timelineLive,
+      timelinePast,
+      timelineCancelled,
+      timelineUnscheduled;
 
   /// Calendar markers — bookings and public events must be visually distinct (Spec §17).
   final Color markerBooking, markerEvent, markerCalendarEntry;
@@ -125,48 +170,103 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Secondary text.
   final Color mutedText;
 
+  /// Fill for cards and sections (`surface` token).
+  final Color cardSurface;
+
+  /// Yellow highlight token (badges, sparkles, "today" markers).
+  final Color highlight;
+
   /// Light palette.
   static const AppPalette light = AppPalette(
     info: (background: AppColors.blue100, foreground: AppColors.blue600),
-    attention: (background: AppColors.violet100, foreground: AppColors.violet600),
-    warning: (background: AppColors.orange100, foreground: AppColors.orange600),
+    attention: (
+      background: AppColors.violet100,
+      foreground: AppColors.violet600,
+    ),
+    warning: (
+      background: AppColors.warningTintLight,
+      foreground: AppColors.warningLight,
+    ),
     danger: (background: AppColors.red100, foreground: AppColors.red600),
-    success: (background: AppColors.green100, foreground: AppColors.green600),
-    neutral: (background: AppColors.slate100, foreground: AppColors.slate600),
-    timelineUpcoming: (background: AppColors.indigo100, foreground: AppColors.indigo700),
-    timelineLive: (background: AppColors.green100, foreground: AppColors.green600),
-    timelinePast: (background: AppColors.slate100, foreground: AppColors.slate600),
-    timelineCancelled: (background: AppColors.red100, foreground: AppColors.red600),
-    timelineUnscheduled: (background: AppColors.amber100, foreground: AppColors.amber600),
-    markerBooking: AppColors.indigo600,
-    markerEvent: AppColors.amber500,
+    success: (
+      background: AppColors.successTintLight,
+      foreground: AppColors.successLight,
+    ),
+    neutral: (
+      background: AppColors.surfaceLight,
+      foreground: AppColors.textSecondaryLight,
+    ),
+    timelineUpcoming: (
+      background: AppColors.accentTintLight,
+      foreground: AppColors.accentLight,
+    ),
+    timelineLive: (
+      background: AppColors.successTintLight,
+      foreground: AppColors.successLight,
+    ),
+    timelinePast: (
+      background: AppColors.surfaceLight,
+      foreground: AppColors.textSecondaryLight,
+    ),
+    timelineCancelled: (
+      background: AppColors.red100,
+      foreground: AppColors.red600,
+    ),
+    timelineUnscheduled: (
+      background: AppColors.warningTintLight,
+      foreground: AppColors.warningLight,
+    ),
+    markerBooking: AppColors.accentLight,
+    markerEvent: AppColors.highlight,
     markerCalendarEntry: AppColors.teal600,
-    skeletonBase: AppColors.slate200,
-    skeletonHighlight: AppColors.slate100,
-    cardBorder: AppColors.slate200,
-    mutedText: AppColors.slate500,
+    skeletonBase: AppColors.borderLight,
+    skeletonHighlight: AppColors.surfaceLight,
+    cardBorder: AppColors.borderLight,
+    mutedText: AppColors.textSecondaryLight,
+    cardSurface: AppColors.surfaceLight,
+    highlight: AppColors.highlight,
   );
 
   /// Dark palette.
   static const AppPalette dark = AppPalette(
     info: (background: Color(0xFF172554), foreground: AppColors.blue400),
     attention: (background: Color(0xFF2E1065), foreground: AppColors.violet400),
-    warning: (background: Color(0xFF431407), foreground: AppColors.orange400),
+    warning: (background: Color(0xFF3A2A08), foreground: AppColors.warningDark),
     danger: (background: Color(0xFF450A0A), foreground: AppColors.red400),
-    success: (background: Color(0xFF052E16), foreground: AppColors.green400),
-    neutral: (background: AppColors.slate800, foreground: AppColors.slate300),
-    timelineUpcoming: (background: Color(0xFF1E1B4B), foreground: AppColors.indigo300),
-    timelineLive: (background: Color(0xFF052E16), foreground: AppColors.green400),
-    timelinePast: (background: AppColors.slate800, foreground: AppColors.slate400),
-    timelineCancelled: (background: Color(0xFF450A0A), foreground: AppColors.red400),
-    timelineUnscheduled: (background: Color(0xFF451A03), foreground: AppColors.amber300),
-    markerBooking: AppColors.indigo300,
-    markerEvent: AppColors.amber300,
+    success: (background: Color(0xFF0E2E20), foreground: AppColors.successDark),
+    neutral: (
+      background: AppColors.surfaceRaisedDark,
+      foreground: AppColors.textSecondaryDark,
+    ),
+    timelineUpcoming: (
+      background: AppColors.accentTintDark,
+      foreground: AppColors.accentDark,
+    ),
+    timelineLive: (
+      background: Color(0xFF0E2E20),
+      foreground: AppColors.successDark,
+    ),
+    timelinePast: (
+      background: AppColors.surfaceRaisedDark,
+      foreground: AppColors.textSecondaryDark,
+    ),
+    timelineCancelled: (
+      background: Color(0xFF450A0A),
+      foreground: AppColors.red400,
+    ),
+    timelineUnscheduled: (
+      background: Color(0xFF3A2A08),
+      foreground: AppColors.warningDark,
+    ),
+    markerBooking: AppColors.accentDark,
+    markerEvent: AppColors.highlight,
     markerCalendarEntry: AppColors.teal400,
-    skeletonBase: AppColors.slate800,
-    skeletonHighlight: AppColors.slate700,
-    cardBorder: AppColors.slate800,
-    mutedText: AppColors.slate400,
+    skeletonBase: AppColors.surfaceRaisedDark,
+    skeletonHighlight: AppColors.borderDark,
+    cardBorder: AppColors.borderDark,
+    mutedText: AppColors.textSecondaryDark,
+    cardSurface: AppColors.surfaceDark,
+    highlight: AppColors.highlight,
   );
 
   /// Colours for a [StatusTone].
