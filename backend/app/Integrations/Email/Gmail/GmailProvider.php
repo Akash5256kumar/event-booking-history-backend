@@ -9,12 +9,15 @@ use App\Integrations\Email\Exceptions\OAuthCallbackException;
 use App\Integrations\Email\Support\Base64Url;
 use App\Models\ConnectedAccount;
 use App\Models\IntegrationSyncCursor;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 
 /** Gmail REST API adapter (spec §10). Read-only scope; history-based incremental sync. */
 class GmailProvider extends AbstractOAuthEmailProvider
 {
+    public const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+
     /** @var array<string, array> per-instance cache of fetched message resources */
     private array $messages = [];
 
@@ -40,6 +43,21 @@ class GmailProvider extends AbstractOAuthEmailProvider
             'client_secret' => config('services.google.client_secret'),
             'redirect' => config('services.google.redirect'),
         ];
+    }
+
+    /**
+     * Connect the mailbox from a server auth code that Google Sign-In issued on the device,
+     * so a person who signs in with Google can grant Gmail access in the same step.
+     */
+    public function connectWithServerAuthCode(User $user, string $code): ConnectedAccount
+    {
+        $tokens = $this->exchangeCode($code, null, '');
+        $granted = preg_split('/\s+/', (string) ($tokens['scope'] ?? '')) ?: [];
+        if (! in_array(self::READ_SCOPE, $granted, true)) {
+            throw new OAuthCallbackException('scope_missing', 'Gmail read access was not granted.');
+        }
+
+        return $this->completeConnection($user->id, $tokens);
     }
 
     protected function scopes(): array

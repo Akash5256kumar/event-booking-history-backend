@@ -99,10 +99,21 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
         }
 
         $tokens = $this->exchangeCode($code, $data['code_verifier']);
+
+        return $this->completeConnection($data['user_id'], $tokens, $data['reconnect_account_id']);
+    }
+
+    /**
+     * Store the mailbox for exchanged tokens: identity, credentials, the initial cursor and push subscription.
+     *
+     * @param  array{access_token: string, refresh_token?: string|null, expires_in?: int|null, scope?: string|null, token_type?: string|null, id_token?: string|null}  $tokens
+     */
+    protected function completeConnection(int $userId, array $tokens, ?int $reconnectAccountId = null): ConnectedAccount
+    {
         $establishedAt = CarbonImmutable::now();
         $identity = $this->fetchIdentity($tokens['access_token'], $tokens);
 
-        $account = $this->registrar->register($data['user_id'], $this->key(), $identity, $tokens, $data['reconnect_account_id']);
+        $account = $this->registrar->register($userId, $this->key(), $identity, $tokens, $reconnectAccountId);
 
         // Spec §3: the cursor is recorded BEFORE any change is processed. A reconnect that still
         // holds a cursor keeps it (resumes incremental sync; no back-fill either way).
@@ -213,18 +224,23 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
     }
 
     /** @return array{access_token: string, refresh_token: string|null, expires_in: int|null, scope: string|null, token_type: string|null, id_token: string|null} */
-    protected function exchangeCode(string $code, string $verifier): array
+    /**
+     * Exchange an authorization code for tokens. A code issued to a mobile app by Google Sign-In
+     * has no PKCE verifier and is redeemed with an empty redirect URI.
+     */
+    protected function exchangeCode(string $code, ?string $verifier, ?string $redirectUri = null): array
     {
         $creds = $this->credentials();
-        $response = $this->send(fn () => $this->http()->asForm()->post($this->tokenEndpoint(), array_filter([
+        $params = array_filter([
             'grant_type' => 'authorization_code',
             'code' => $code,
-            'redirect_uri' => $creds['redirect'],
+            'redirect_uri' => $redirectUri ?? $creds['redirect'],
             'client_id' => $creds['client_id'],
             'client_secret' => $creds['client_secret'],
             'code_verifier' => $verifier,
             'scope' => $this->key() === 'outlook' ? implode(' ', $this->scopes()) : null,
-        ])));
+        ], fn ($value) => $value !== null);
+        $response = $this->send(fn () => $this->http()->asForm()->post($this->tokenEndpoint(), $params));
 
         if ($response->failed() || blank($response->json('access_token'))) {
             Log::warning('email.oauth_exchange_failed', ['provider' => $this->key(), 'status' => $response->status(), 'error' => $response->json('error')]);

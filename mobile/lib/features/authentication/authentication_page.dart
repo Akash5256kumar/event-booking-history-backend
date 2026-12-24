@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -7,10 +9,12 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/network/booking_api.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/history_import_watcher.dart';
 import '../../shared/remote_view.dart';
 import '../../shared/hub_button.dart';
 import '../../shared/hub_widgets.dart';
 import '../../shared/motion.dart';
+import '../connected_accounts/gmail_login_connect.dart';
 import 'authentication_bloc.dart';
 
 class AuthenticationPage extends StatefulWidget {
@@ -335,11 +339,19 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
         if (token == null) {
           throw const ApiFailure('Google could not verify your identity.');
         }
-        if (mounted) {
-          context.read<AuthenticationBloc>().add(
-            SubmitCredentials('/auth/social/google', {'id_token': token}),
-          );
-        }
+        if (!mounted) return;
+        final bloc = context.read<AuthenticationBloc>();
+        final gmail = GmailLoginConnect(
+          api: bloc.api,
+          imports: context.read<HistoryImportWatcher>(),
+          navigator: Navigator.of(context, rootNavigator: true),
+          messenger: ScaffoldMessenger.of(context),
+        );
+        bloc.add(SubmitCredentials('/auth/social/google', {'id_token': token}));
+        final result = await bloc.stream.firstWhere((state) => !state.loading);
+        // The login page closes once signed in; the offer runs on the root
+        // navigator so it can still show its sheet.
+        if (result.user != null) unawaited(gmail.offer(account));
       } else {
         final credential = await SignInWithApple.getAppleIDCredential(
           scopes: [

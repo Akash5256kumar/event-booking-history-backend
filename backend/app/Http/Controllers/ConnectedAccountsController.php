@@ -8,6 +8,7 @@ use App\Http\Resources\ConnectedAccountResource;
 use App\Http\Resources\SyncLogResource;
 use App\Integrations\Email\EmailProviderManager;
 use App\Integrations\Email\Exceptions\OAuthCallbackException;
+use App\Integrations\Email\Gmail\GmailProvider;
 use App\Integrations\Email\OAuth\OAuthStateStore;
 use App\Jobs\Sync\SyncConnectedAccount;
 use App\Models\ConnectedAccount;
@@ -29,6 +30,30 @@ class ConnectedAccountsController extends Controller
     public function connect(Request $request, string $provider, EmailProviderManager $providers): JsonResponse
     {
         return ApiResponse::success($providers->forConnect($provider)->authorize($request->user()));
+    }
+
+    /**
+     * Connect Gmail with a server auth code from Google Sign-In on the device, then import the
+     * last 30 days of booking emails so bookings appear without a separate setup step.
+     */
+    public function connectGmailWithCode(Request $request, GmailProvider $gmail): JsonResponse
+    {
+        $data = $request->validate(['server_auth_code' => 'required|string|max:2048']);
+        if (! $gmail->isConfigured()) {
+            throw ApiException::integrationNotConfigured('Gmail');
+        }
+
+        try {
+            $account = $gmail->connectWithServerAuthCode($request->user(), $data['server_auth_code']);
+        } catch (OAuthCallbackException $error) {
+            $status = $error->reason === 'conflict' ? 409 : 422;
+            throw new ApiException('GMAIL_CONNECT_FAILED', $error->getMessage(), $status);
+        }
+
+        $today = CarbonImmutable::today($request->user()->timezone());
+        SyncConnectedAccount::dispatch($account->id, 'history', new EmailHistoryRange($today->subDays(29)->utc(), $today->addDay()->utc()));
+
+        return ApiResponse::success(new ConnectedAccountResource($account->load('latestHistorySync')), 'Gmail connected', 201);
     }
 
     public function callback(Request $request, OAuthStateStore $states, EmailProviderManager $providers): RedirectResponse

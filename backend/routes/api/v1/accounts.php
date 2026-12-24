@@ -8,6 +8,7 @@ Route::get('oauth/microsoft/callback', [Accounts::class, 'callback'])->middlewar
 
 Route::prefix('connected-accounts')->middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::get('/', [Accounts::class, 'index']);
+    Route::post('gmail/connect-code', [Accounts::class, 'connectGmailWithCode'])->middleware('throttle:sync');
     Route::post('{provider}/connect', [Accounts::class, 'connect'])->whereIn('provider', ['gmail', 'outlook'])->middleware('throttle:sync');
     Route::whereNumber('id')->group(function (): void {
         Route::get('{id}', [Accounts::class, 'show']);
