@@ -99,6 +99,7 @@ abstract final class AppColors {
   // Third-party brand marks (provider badges only).
   static const Color gmailRed = Color(0xFFEA4335);
   static const Color outlookBlue = Color(0xFF0078D4);
+  static const Color zohoGreen = Color(0xFF089949);
   static const Color googleBlue = Color(0xFF4285F4);
 
   /// Brand gradient — splash / success screens only (guide §9.1).

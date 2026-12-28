@@ -36,7 +36,7 @@ android {
         applicationId = providers.gradleProperty("bookingApplicationId")
             .getOrElse("com.solutionbowl.booking_hub")
         manifestPlaceholders["bookingAppName"] = providers.gradleProperty("bookingAppName")
-            .getOrElse("SolutionBowl")
+            .getOrElse("Tracely")
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -56,7 +56,10 @@ android {
 
     buildTypes {
         release {
+            // Fall back to the debug key when key.properties is absent so the
+            // release APK is still signed and installable on a device.
             signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }

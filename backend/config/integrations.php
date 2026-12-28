@@ -31,6 +31,21 @@ return [
         'max_delta_pages' => 2000,
     ],
 
+    'zoho' => [
+        // Accounts server used to start sign-in; Zoho redirects people to their own data centre.
+        'accounts_base' => 'https://accounts.zoho.com',
+        // Data centres we accept back from the callback (multi-DC); the mail API host is derived from it.
+        'accounts_hosts' => [
+            'accounts.zoho.com', 'accounts.zoho.eu', 'accounts.zoho.in', 'accounts.zoho.com.au',
+            'accounts.zoho.jp', 'accounts.zoho.ca', 'accounts.zohocloud.ca', 'accounts.zoho.sa',
+            'accounts.zoho.uk', 'accounts.zoho.com.cn',
+        ],
+        'scopes' => ['ZohoMail.accounts.READ', 'ZohoMail.folders.READ', 'ZohoMail.messages.READ'],
+        'page_size' => 200,
+        // Safety cap on inbox pages read in one incremental or history pass.
+        'max_pages' => 500,
+    ],
+
     'jwks' => [
         'google' => 'https://www.googleapis.com/oauth2/v3/certs',
         'apple' => 'https://appleid.apple.com/auth/keys',

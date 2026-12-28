@@ -117,6 +117,7 @@ abstract final class AppIcons {
   // --- Providers / sign-in ------------------------------------------------------
   static const IconData gmail = Icons.mail_rounded;
   static const IconData outlook = Icons.alternate_email_rounded;
+  static const IconData zoho = Icons.markunread_mailbox_outlined;
   static const IconData google = Icons.g_mobiledata_rounded;
   static const IconData apple = Icons.apple_rounded;
 
@@ -125,6 +126,7 @@ abstract final class AppIcons {
       switch (provider) {
         AccountProvider.gmail => gmail,
         AccountProvider.outlook => outlook,
+        AccountProvider.zoho => zoho,
       };
 
   // --- Domain mappings ------------------------------------------------------------
@@ -229,6 +231,7 @@ abstract final class AppIcons {
   static IconData sourceType(SourceType type) => switch (type) {
     SourceType.gmail => gmail,
     SourceType.outlook => outlook,
+    SourceType.zoho => zoho,
     SourceType.document => document,
     SourceType.manual => edit,
   };

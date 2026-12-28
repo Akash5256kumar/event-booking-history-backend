@@ -11,6 +11,8 @@ import '../../shared/motion.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 import '../authentication/authentication_bloc.dart';
+import '../connected_accounts/mailbox_sync_card.dart';
+import '../event_discovery/events_page.dart';
 
 class DashboardBloc extends RemoteBloc {
   DashboardBloc(BookingApi api) : super(api, '/bookings/summary');
@@ -49,8 +51,11 @@ class DashboardPage extends StatelessWidget {
       child: () {
         final summary = bloc.state.record!;
         final next = summary['next_booking'] as Json?;
-        final accounts = (summary['accounts'] as List).cast<Json>();
         final events = (summary['public_events'] as List).cast<Json>();
+        final accounts = (summary['accounts'] as List)
+            .cast<Json>()
+            .where((account) => account['status'] != 'disconnected')
+            .toList();
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -58,8 +63,34 @@ class DashboardPage extends StatelessWidget {
               child: _Overview(
                 name: (user?['name'] as String?) ?? 'there',
                 next: next,
+                hasMailbox: accounts.isNotEmpty,
               ),
             ),
+            if (accounts.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Reveal(
+                order: 1,
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Email sync', style: text.titleLarge)),
+                    TextButton(
+                      onPressed: () => context.push('/accounts'),
+                      child: const Text('Manage'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final account in accounts)
+                Reveal(
+                  key: ValueKey('mailbox-${account['id']}'),
+                  order: 1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: MailboxSyncCard(account),
+                  ),
+                ),
+            ],
             const SizedBox(height: 12),
             _DashboardGrid(
               minColumnWidth: 162,
@@ -106,9 +137,9 @@ class DashboardPage extends StatelessWidget {
               minColumnWidth: 76,
               children: Reveal.staggered(start: 5, const [
                 _Shortcut(
-                  label: 'Bookings',
-                  icon: 'bookings/ticket',
-                  path: '/bookings',
+                  label: 'Add booking',
+                  icon: 'actions/plus',
+                  path: '/bookings/new',
                 ),
                 _Shortcut(
                   label: 'Events',
@@ -127,39 +158,32 @@ class DashboardPage extends StatelessWidget {
                 ),
               ]),
             ),
-            if (accounts.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Reveal(
-                order: 8,
-                child: Text('Account sync', style: text.titleLarge),
-              ),
-              const SizedBox(height: 10),
-              for (final account in accounts)
-                ListTile(
-                  leading: const HubIcon.asset('accounts/email'),
-                  title: Text(account['email'] as String),
-                  subtitle: Text(
-                    account['last_synced_at'] == null
-                        ? label(account['status'])
-                        : 'Last sync ${dateLabel(account['last_synced_at'])}',
-                  ),
-                  onTap: () => context.push('/accounts'),
-                ).inCard(),
-            ],
             if (events.isNotEmpty) ...[
               const SizedBox(height: 24),
               Reveal(
                 order: 8,
-                child: Text('Upcoming public events', style: text.titleLarge),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Upcoming public events',
+                        style: text.titleLarge,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go('/events'),
+                      child: const Text('See all'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               for (final event in events)
-                ListTile(
-                  leading: const HubIcon.asset('navigation/events'),
-                  title: Text(event['title'] as String),
-                  subtitle: Text(dateLabel(event['start_datetime'])),
-                  onTap: () => context.push('/events/${event['id']}'),
-                ).inCard(),
+                Reveal(
+                  key: ValueKey(event['id']),
+                  order: 8,
+                  child: Pressable(child: EventCard(event)),
+                ),
             ],
             if ((summary['recent_updates'] as List? ?? []).isNotEmpty) ...[
               const SizedBox(height: 24),
@@ -228,9 +252,17 @@ class _DashboardGrid extends StatelessWidget {
 }
 
 class _Overview extends StatelessWidget {
-  const _Overview({required this.name, required this.next});
+  const _Overview({
+    required this.name,
+    required this.next,
+    required this.hasMailbox,
+  });
   final String name;
   final Json? next;
+
+  /// Whether an email account is connected; without one the card asks to
+  /// connect it, otherwise it says there is no upcoming booking yet.
+  final bool hasMailbox;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +294,7 @@ class _Overview extends StatelessWidget {
               color: const Color(0xFF442D3A),
               child: InkWell(
                 onTap: () => booking == null
-                    ? context.push('/accounts')
+                    ? context.push(hasMailbox ? '/bookings' : '/accounts')
                     : context.push('/bookings/${booking['id']}'),
                 child: Stack(
                   children: [
@@ -303,7 +335,9 @@ class _Overview extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   booking == null
-                                      ? 'Connect an email account'
+                                      ? hasMailbox
+                                            ? 'No upcoming bookings yet'
+                                            : 'Connect an email account'
                                       : booking['title'] as String,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     color: Colors.white,
@@ -430,8 +464,9 @@ class _Shortcut extends StatelessWidget {
     child: Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () =>
-            path == '/accounts' ? context.push(path) : context.go(path),
+        onTap: () => path == '/accounts' || path == '/bookings/new'
+            ? context.push(path)
+            : context.go(path),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Column(
@@ -586,26 +621,4 @@ class _UpdateCard extends StatelessWidget {
         'partially_refunded' => ('status/pending', const Color(0xFFD97706)),
         _ => ('status/pending', const Color(0xFFB7791F)),
       };
-}
-
-extension on ListTile {
-  /// Bordered card row with the spacing used on Connected Accounts.
-  Widget inCard() => Reveal(
-    order: 8,
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 5,
-          ),
-          leading: leading,
-          title: title,
-          subtitle: subtitle,
-          onTap: onTap,
-        ),
-      ),
-    ),
-  );
 }

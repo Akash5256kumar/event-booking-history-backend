@@ -331,7 +331,7 @@ class _EventsPageState extends State<EventsPage> {
                         for (final (index, event) in state.rows.indexed)
                           Reveal(
                             order: index,
-                            child: Pressable(child: _EventCard(event)),
+                            child: Pressable(child: EventCard(event)),
                           ),
                         if (state.error != null) Text(state.error!),
                         if (state.page < state.lastPage)
@@ -571,8 +571,10 @@ class _NoEvents extends StatelessWidget {
   );
 }
 
-class _EventCard extends StatelessWidget {
-  const _EventCard(this.event);
+/// Event card with cover image, date badge, category, time and place. Used on
+/// the Events tab and on Home.
+class EventCard extends StatelessWidget {
+  const EventCard(this.event, {super.key});
   final Json event;
 
   @override
@@ -983,12 +985,14 @@ class EventDetailsPage extends StatelessWidget {
                       context.push('/bookings/${booking['booking_id']}'),
                   child: const Text('View your confirmed booking'),
                 ),
-              if (event['event_status'] == 'scheduled')
+              if (event['event_status'] == 'scheduled') ...[
+                const SizedBox(height: 16),
                 OutlinedButton(
                   onPressed: () =>
                       addReminder(context, 'event', event['id'] as int),
                   child: const Text('Set event reminder'),
                 ),
+              ],
             ],
           );
         },

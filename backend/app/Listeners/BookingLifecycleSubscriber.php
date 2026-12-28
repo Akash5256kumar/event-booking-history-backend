@@ -20,12 +20,12 @@ class BookingLifecycleSubscriber
 {
     public function onCreated(BookingCreated $event): void
     {
-        HandleBookingLifecycle::dispatch($event->booking->id, HandleBookingLifecycle::CREATED, $event->changes, $event->needsVerification);
+        HandleBookingLifecycle::dispatch($event->booking->id, HandleBookingLifecycle::CREATED, $event->changes, $event->needsVerification, $event->byUser);
     }
 
     public function onUpdated(BookingUpdated $event): void
     {
-        HandleBookingLifecycle::dispatch($event->booking->id, HandleBookingLifecycle::UPDATED, $event->changes, $event->needsVerification);
+        HandleBookingLifecycle::dispatch($event->booking->id, HandleBookingLifecycle::UPDATED, $event->changes, $event->needsVerification, $event->byUser);
     }
 
     public function onCancelled(BookingCancelled $event): void

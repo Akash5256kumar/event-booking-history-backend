@@ -10,6 +10,7 @@ use App\Integrations\Email\EmailProviderManager;
 use App\Integrations\Email\Exceptions\OAuthCallbackException;
 use App\Integrations\Email\Gmail\GmailProvider;
 use App\Integrations\Email\OAuth\OAuthStateStore;
+use App\Integrations\Email\Zoho\ZohoProvider;
 use App\Jobs\Sync\SyncConnectedAccount;
 use App\Models\ConnectedAccount;
 use App\Services\Accounts\AccountDisconnectService;
@@ -58,7 +59,11 @@ class ConnectedAccountsController extends Controller
 
     public function callback(Request $request, OAuthStateStore $states, EmailProviderManager $providers): RedirectResponse
     {
-        $provider = $request->routeIs('v1.oauth.google.callback') ? 'gmail' : 'outlook';
+        $provider = match (true) {
+            $request->routeIs('v1.oauth.google.callback') => 'gmail',
+            $request->routeIs('v1.oauth.zoho.callback') => 'zoho',
+            default => 'outlook',
+        };
         $state = $request->query('state');
         $code = $request->query('code');
         $params = ['status' => 'error', 'provider' => $provider, 'error' => 'invalid_state'];
@@ -69,7 +74,12 @@ class ConnectedAccountsController extends Controller
                     $states->pull($state);
                     $params['error'] = 'authorization_denied';
                 } else {
-                    $account = $providers->forCallback($provider, $authorization['sandbox'])->handleCallback($code, $state);
+                    $adapter = $providers->forCallback($provider, $authorization['sandbox']);
+                    if ($adapter instanceof ZohoProvider) {
+                        // Multi-DC: Zoho names the person's data centre on the redirect.
+                        $adapter->useAccountsServer($request->query('accounts-server'));
+                    }
+                    $account = $adapter->handleCallback($code, $state);
                     $params = ['status' => 'success', 'provider' => $provider, 'account_id' => $account->id];
                 }
             } catch (OAuthCallbackException $error) {

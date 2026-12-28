@@ -6,6 +6,7 @@ enum EmailProvider: string
 {
     case Gmail = 'gmail';
     case Outlook = 'outlook';
+    case Zoho = 'zoho';
 
     /** @return list<string> */
     public static function values(): array

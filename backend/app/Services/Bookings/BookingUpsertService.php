@@ -424,6 +424,7 @@ final class BookingUpsertService
         return match ($source->source_type) {
             SourceType::Gmail => 'Gmail',
             SourceType::Outlook => 'Outlook',
+            SourceType::Zoho => 'Zoho Mail',
             SourceType::Document => 'an uploaded document',
             default => 'a manual entry',
         };

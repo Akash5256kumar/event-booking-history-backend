@@ -81,6 +81,25 @@ class _BookingsApi extends BookingApi {
   };
 }
 
+class _ManualBookingApi extends _BookingsApi {
+  Json? saved;
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async {
+    if ((path == '/bookings' && method == 'POST') ||
+        (path == '/bookings/42' && method == 'PATCH')) {
+      saved = {'method': method, 'data': data};
+      return {'data': _BookingsApi.booking};
+    }
+    return super.request(path, method: method, data: data, query: query);
+  }
+}
+
 class _EmailHistoryApi extends _BookingsApi {
   Object? historyRequest;
   int accountLoads = 0;
@@ -258,6 +277,56 @@ void main() {
     );
   });
 
+  testWidgets('adds a booking by hand and edits it from its details', (
+    tester,
+  ) async {
+    final api = _ManualBookingApi();
+    await tester.pumpWidget(BookingHub(api: api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('New booking'), findsOneWidget);
+
+    await tester.tap(find.text('Event'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Title'),
+      'Coldplay night',
+    );
+    await tester.tap(find.text('Save booking'));
+    await tester.pumpAndSettle();
+
+    expect(api.saved, {
+      'method': 'POST',
+      'data': {
+        'category': 'entertainment',
+        'title': 'Coldplay night',
+        'payment_status': 'unknown',
+      },
+    });
+    expect(find.text('Booking details'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit booking'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit booking'), findsOneWidget);
+    expect(find.text('FLOW42'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Booking reference / PNR'),
+      '',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(api.saved?['method'], 'PATCH');
+    final changes = api.saved?['data'] as Json;
+    expect(changes.containsKey('booking_reference'), isTrue);
+    expect(changes['booking_reference'], isNull);
+    expect(changes['title'], 'Delhi to Mumbai');
+    expect(find.text('Booking details'), findsOneWidget);
+  });
+
   testWidgets('home metrics open bookings on the matching tab', (tester) async {
     final api = _QueryRecordingApi();
     await tester.pumpWidget(BookingHub(api: api));
@@ -388,7 +457,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final accounts = find.text('Accounts');
-    await tester.ensureVisible(accounts);
+    await tester.scrollUntilVisible(
+      accounts,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(accounts);
     await tester.pumpAndSettle();
@@ -436,11 +509,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gmail and Outlook'));
+    await tester.tap(find.text('Gmail, Outlook & Zoho'));
     await tester.pumpAndSettle();
 
     expect(find.text('Connect Gmail'), findsOneWidget);
     expect(find.text('Connect Outlook'), findsOneWidget);
+    expect(find.text('Connect Zoho Mail'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Finish setup'), findsOneWidget);

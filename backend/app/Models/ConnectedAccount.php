@@ -23,6 +23,7 @@ class ConnectedAccount extends Model
             'sync_enabled' => 'boolean',
             'is_sandbox' => 'boolean',
             'scopes' => 'array',
+            'provider_metadata' => 'array',
             'connected_at' => 'datetime',
             'cursor_established_at' => 'datetime',
             'last_synced_at' => 'datetime',

@@ -6,6 +6,7 @@ enum SourceType: string
 {
     case Gmail = 'gmail';
     case Outlook = 'outlook';
+    case Zoho = 'zoho';
     case Document = 'document';
     case Manual = 'manual';
 

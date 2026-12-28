@@ -24,9 +24,9 @@ use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
 Artisan::command('accounts:poll', function (): void {
-    ConnectedAccount::query()->syncable()->whereIn('provider', ['gmail', 'outlook'])->whereNotNull('cursor_established_at')
+    ConnectedAccount::query()->syncable()->whereIn('provider', ['gmail', 'outlook', 'zoho'])->whereNotNull('cursor_established_at')
         ->select('id')->eachById(fn (ConnectedAccount $account) => SyncConnectedAccount::dispatch($account->id, 'scheduled'));
-})->purpose('Queue incremental Gmail and Outlook synchronization');
+})->purpose('Queue incremental Gmail, Outlook and Zoho Mail synchronization');
 
 Artisan::command('accounts:renew-subscriptions', function (): void {
     ConnectedAccount::query()->syncable()->where('is_sandbox', false)->whereNotNull('cursor_established_at')

@@ -150,7 +150,7 @@ class ProfilePage extends StatelessWidget {
           for (final item in const [
             (
               'Connected Accounts',
-              'Manage Gmail and Outlook',
+              'Manage Gmail, Outlook and Zoho Mail',
               HubIcon.asset('accounts/link', size: 46),
               '/accounts',
             ),
@@ -215,10 +215,7 @@ class ProfilePage extends StatelessWidget {
                 vertical: 5,
               ),
               leading: const HubIcon(Icons.info_outline, size: 46),
-              title: Text(
-                'About Tracely',
-                style: theme.textTheme.titleSmall,
-              ),
+              title: Text('About Tracely', style: theme.textTheme.titleSmall),
               subtitle: Text(
                 'App version ${AppInfo.version}',
                 style: theme.textTheme.bodySmall,
@@ -619,7 +616,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         for (final (index, item) in const [
                           (
                             'Connect your email accounts',
-                            'Gmail and Outlook, securely',
+                            'Gmail, Outlook and Zoho Mail, securely',
                             'accounts/email',
                           ),
                           (
@@ -1088,6 +1085,7 @@ class _ConnectEmailCard extends StatelessWidget {
                 for (final (index, (icon, tint)) in const [
                   ('accounts/gmail', Color(0xFFEA4335)),
                   ('accounts/outlook', Color(0xFF0078D4)),
+                  ('accounts/zoho', Color(0xFF089949)),
                 ].indexed)
                   Transform.translate(
                     offset: Offset(index * -10, 0),
@@ -1113,7 +1111,7 @@ class _ConnectEmailCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Gmail and Outlook',
+                        'Gmail, Outlook & Zoho',
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: Colors.white,
                         ),

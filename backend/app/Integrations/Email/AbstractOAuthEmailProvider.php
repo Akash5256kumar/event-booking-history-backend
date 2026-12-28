@@ -23,7 +23,7 @@ use Throwable;
 
 /**
  * Shared OAuth 2.0 (authorization code + PKCE) plumbing, token refresh and authenticated
- * requests for the real Gmail / Outlook adapters. Tokens are never logged.
+ * requests for the real Gmail / Outlook / Zoho adapters. Tokens are never logged.
  */
 abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
 {
@@ -53,6 +53,12 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
     abstract protected function fetchIdentity(string $accessToken, array $tokens): array;
 
     abstract protected function cursorType(): string;
+
+    /** Scheme sent in the Authorization header with the access token. */
+    protected function authorizationScheme(): string
+    {
+        return 'Bearer';
+    }
 
     public function commitCursor(ConnectedAccount $account, string $cursor): void
     {
@@ -151,9 +157,10 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
             'scope' => $this->key() === 'outlook' ? implode(' ', $this->scopes()) : null,
         ])));
 
-        if ($response->failed()) {
+        // Zoho reports refresh errors with HTTP 200 and no access token.
+        if ($response->failed() || blank($response->json('access_token'))) {
             $error = (string) $response->json('error');
-            if (in_array($error, ['invalid_grant', 'unauthorized_client', 'interaction_required', 'consent_required'], true)) {
+            if (in_array($error, ['invalid_grant', 'unauthorized_client', 'interaction_required', 'consent_required', 'invalid_code'], true)) {
                 $this->markReauthRequired($account, $error);
             }
             throw new ProviderException('token_refresh_failed', $response->status(), $error ?: null);
@@ -195,7 +202,7 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
 
     protected function authorizedRequest(ConnectedAccount $account, string $method, string $url, array $options): Response
     {
-        $request = $this->http()->withToken($this->credential($account)->access_token)->withHeaders($options['headers'] ?? []);
+        $request = $this->http()->withToken($this->credential($account)->access_token, $this->authorizationScheme())->withHeaders($options['headers'] ?? []);
 
         return $this->send(fn () => match (strtoupper($method)) {
             'GET' => empty($options['query']) ? $request->get($url) : $request->get($url, $options['query']),

@@ -150,7 +150,8 @@ enum BookingTimeline {
 /// Email provider of a connected account. Wire: `connected_account.provider`.
 enum AccountProvider {
   gmail('gmail'),
-  outlook('outlook');
+  outlook('outlook'),
+  zoho('zoho');
 
   const AccountProvider(this.wire);
 
@@ -208,6 +209,7 @@ enum SyncStatus {
 enum SourceType {
   gmail('gmail'),
   outlook('outlook'),
+  zoho('zoho'),
   document('document'),
   manual('manual');
 

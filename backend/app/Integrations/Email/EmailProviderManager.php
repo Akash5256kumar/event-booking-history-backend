@@ -7,6 +7,7 @@ use App\Integrations\Email\Gmail\GmailProvider;
 use App\Integrations\Email\OAuth\OAuthStateStore;
 use App\Integrations\Email\Outlook\OutlookProvider;
 use App\Integrations\Email\Sandbox\SandboxEmailProvider;
+use App\Integrations\Email\Zoho\ZohoProvider;
 use App\Models\ConnectedAccount;
 use App\Services\Accounts\ConnectedAccountRegistrar;
 use App\Support\ApiException;
@@ -16,7 +17,9 @@ use InvalidArgumentException;
 /** Resolves the right adapter: real provider when configured, sandbox only when explicitly enabled. */
 class EmailProviderManager
 {
-    public const PROVIDERS = ['gmail', 'outlook'];
+    public const PROVIDERS = ['gmail', 'outlook', 'zoho'];
+
+    public const LABELS = ['gmail' => 'Gmail', 'outlook' => 'Outlook', 'zoho' => 'Zoho Mail'];
 
     public function __construct(private readonly Container $container) {}
 
@@ -31,7 +34,7 @@ class EmailProviderManager
             return $this->sandbox($key);
         }
 
-        throw ApiException::integrationNotConfigured($key === 'gmail' ? 'Gmail' : 'Outlook');
+        throw ApiException::integrationNotConfigured(self::LABELS[$key] ?? 'Email');
     }
 
     public function forAccount(ConnectedAccount $account): EmailProviderInterface
@@ -54,6 +57,7 @@ class EmailProviderManager
         return match ($key) {
             'gmail' => $this->container->make(GmailProvider::class),
             'outlook' => $this->container->make(OutlookProvider::class),
+            'zoho' => $this->container->make(ZohoProvider::class),
             default => throw new InvalidArgumentException('Unknown email provider.'),
         };
     }

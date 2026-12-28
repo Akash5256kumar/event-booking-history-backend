@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class ConnectedAccountRegistrar
 {
     /**
-     * @param  array{external_id: string, email: string, display_name: string|null}  $identity
+     * @param  array{external_id: string, email: string, display_name: string|null, metadata?: array<string, mixed>|null}  $identity
      * @param  array{access_token: string, refresh_token?: string|null, expires_in?: int|null, scope?: string|null, token_type?: string|null}  $tokens
      */
     public function register(int $userId, string $provider, array $identity, array $tokens, ?int $reconnectAccountId = null, bool $sandbox = false): ConnectedAccount
@@ -59,6 +59,7 @@ class ConnectedAccountRegistrar
                 'sync_enabled' => true,
                 'is_sandbox' => $sandbox,
                 'scopes' => $scopes ?? $account->scopes,
+                'provider_metadata' => $identity['metadata'] ?? $account->provider_metadata,
                 'consecutive_failures' => 0,
                 'last_sync_message' => null,
             ]);
@@ -88,7 +89,11 @@ class ConnectedAccountRegistrar
     {
         return IntegrationProvider::query()->firstOrCreate(
             ['key' => $key],
-            ['name' => $key === 'gmail' ? 'Gmail' : 'Microsoft Outlook', 'type' => 'email'],
+            ['name' => match ($key) {
+                'gmail' => 'Gmail',
+                'zoho' => 'Zoho Mail',
+                default => 'Microsoft Outlook',
+            }, 'type' => 'email'],
         )->id;
     }
 }

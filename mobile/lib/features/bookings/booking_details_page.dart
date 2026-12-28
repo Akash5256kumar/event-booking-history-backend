@@ -19,7 +19,30 @@ class BookingDetailsPage extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking details')),
+      appBar: AppBar(
+        title: const Text('Booking details'),
+        actions: [
+          if (bloc.state.record case final Json booking) ...[
+            IconButton(
+              onPressed: () async {
+                final saved = await context.push<bool>(
+                  '/bookings/${booking['id']}/edit',
+                );
+                if (saved == true && !bloc.isClosed) {
+                  bloc.add(const LoadRemote());
+                }
+              },
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit booking',
+            ),
+            IconButton(
+              onPressed: () => _delete(context, bloc),
+              icon: const Icon(Icons.delete_outline_rounded),
+              tooltip: 'Delete booking',
+            ),
+          ],
+        ],
+      ),
       body: RemoteView(
         state: bloc.state,
         retry: () => bloc.add(const LoadRemote()),
@@ -172,6 +195,23 @@ class BookingDetailsPage extends StatelessWidget {
                 ],
               ),
               ..._ticketSections(context, booking),
+              if (booking['notes'] case final String notes
+                  when notes.trim().isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Card(
+                  child: ListTile(
+                    leading: const HubIcon(
+                      Icons.sticky_note_2_outlined,
+                      size: 40,
+                    ),
+                    title: Text('Notes', style: theme.textTheme.labelMedium),
+                    subtitle: SelectableText(
+                      notes,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Card(
                 child: Padding(
@@ -278,6 +318,35 @@ class BookingDetailsPage extends StatelessWidget {
         for (final file in files) _TicketFile(file),
       ],
     ];
+  }
+
+  Future<void> _delete(BuildContext context, BookingDetailsBloc bloc) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Delete this booking?'),
+        content: const Text(
+          'It will be removed from your bookings, calendar and reminders.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !context.mounted) return;
+    await perform(context, () async {
+      await bloc.delete();
+      if (!context.mounted) return;
+      showMessage(context, 'Booking deleted.');
+      Navigator.pop(context);
+    });
   }
 
   Future<void> _dismiss(BuildContext context, BookingDetailsBloc bloc) async {

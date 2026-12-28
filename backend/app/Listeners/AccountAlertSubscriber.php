@@ -61,7 +61,7 @@ class AccountAlertSubscriber
     private function label(ConnectedAccount $account): string
     {
         $provider = match ($account->provider) {
-            'gmail' => 'Gmail', 'outlook' => 'Outlook', 'google_calendar' => 'Google Calendar', default => 'your account',
+            'gmail' => 'Gmail', 'outlook' => 'Outlook', 'zoho' => 'Zoho Mail', 'google_calendar' => 'Google Calendar', default => 'your account',
         };
 
         return $account->email ? "{$provider} ({$account->email})" : $provider;

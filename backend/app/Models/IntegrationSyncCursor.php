@@ -13,6 +13,9 @@ class IntegrationSyncCursor extends Model
 
     public const GRAPH_DELTA_LINK = 'graph_delta_link';
 
+    /** Zoho Mail: receivedTime (ms) of the newest inbox message already queued. */
+    public const ZOHO_RECEIVED_TIME = 'zoho_received_time';
+
     public const GCAL_SYNC_TOKEN = 'gcal_sync_token';
 
     protected function casts(): array

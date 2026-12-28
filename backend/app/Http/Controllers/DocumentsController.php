@@ -27,9 +27,12 @@ class DocumentsController extends Controller
             throw new ApiException('UNSUPPORTED_FILE', 'Upload a supported PDF or image up to 10 MB.', 422, $uploads->errors()->toArray());
         }
         $data = $request->validate([
-            'booking_id' => 'nullable|integer',
+            'booking_id' => 'nullable|integer|required_if:extract,false,0',
             'document_type' => ['sometimes', 'required', Rule::enum(DocumentType::class)],
+            // false: only attach the file to the booking; the AI does not read it.
+            'extract' => 'sometimes|boolean',
         ]);
+        $extract = $request->boolean('extract', true);
         $user = $request->user();
         $booking = isset($data['booking_id']) ? $user->bookings()->findOrFail($data['booking_id']) : null;
         $file = $request->file('file');
@@ -40,14 +43,17 @@ class DocumentsController extends Controller
         }
 
         try {
-            [$document, $sourceId] = DB::transaction(function () use ($user, $file, $data, $booking, $disk, $path): array {
+            [$document, $sourceId] = DB::transaction(function () use ($user, $file, $data, $booking, $disk, $path, $extract): array {
                 $document = $user->documents()->create([
                     'booking_id' => $booking?->id, 'disk' => $disk, 'path' => $path,
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 255), 'mime_type' => $file->getMimeType(),
                     'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()),
                     'document_type' => $data['document_type'] ?? DocumentType::Other,
-                    'processing_status' => DocumentStatus::Uploaded,
+                    'processing_status' => $extract ? DocumentStatus::Uploaded : DocumentStatus::Processed,
                 ]);
+                if (! $extract) {
+                    return [$document, null];
+                }
                 $source = $document->sourceRecords()->create([
                     'user_id' => $user->id, 'source_type' => 'document', 'source_timestamp' => now(), 'status' => 'pending',
                 ]);
@@ -59,7 +65,9 @@ class DocumentsController extends Controller
             throw $error;
         }
 
-        ProcessSourceRecord::dispatch($sourceId);
+        if ($sourceId !== null) {
+            ProcessSourceRecord::dispatch($sourceId);
+        }
 
         return ApiResponse::created(new DocumentResource($document->refresh()));
     }

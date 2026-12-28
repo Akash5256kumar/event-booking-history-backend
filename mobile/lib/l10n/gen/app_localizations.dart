@@ -175,7 +175,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreAccountProvider.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, gmail{Gmail} outlook{Outlook} other{Email}}'**
+  /// **'{value, select, gmail{Gmail} outlook{Outlook} zoho{Zoho Mail} other{Email}}'**
   String coreAccountProvider(String value);
 
   /// No description provided for @coreAccountStatus.
@@ -631,7 +631,7 @@ abstract class AppLocalizations {
   /// No description provided for @coreSourceType.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, gmail{Gmail} outlook{Outlook} document{Uploaded document} other{Added manually}}'**
+  /// **'{value, select, gmail{Gmail} outlook{Outlook} zoho{Zoho Mail} document{Uploaded document} other{Added manually}}'**
   String coreSourceType(String value);
 
   /// No description provided for @coreSplashLoading.

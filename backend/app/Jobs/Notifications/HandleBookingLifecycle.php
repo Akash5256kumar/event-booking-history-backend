@@ -40,6 +40,8 @@ class HandleBookingLifecycle implements ShouldQueue
         public readonly string $kind,
         public readonly array $changes = [],
         public readonly bool $needsVerification = false,
+        // Changes the person made themselves: refresh reminders and event links, but send no notification.
+        public readonly bool $silent = false,
     ) {}
 
     public function handle(NotificationService $notifications, ReminderGenerator $reminders, EventBookingMatcher $matcher): void
@@ -52,7 +54,7 @@ class HandleBookingLifecycle implements ShouldQueue
 
         $route = ['route' => "/bookings/{$booking->id}", 'booking_id' => $booking->id];
 
-        match ($this->kind) {
+        match ($this->silent ? null : $this->kind) {
             self::CREATED => $this->created($notifications, $user, $booking, $route),
             self::UPDATED => $this->updated($notifications, $user, $booking, $route),
             self::CANCELLED => $notifications->send($user, 'booking_cancelled', 'Booking cancelled', $booking->title, $route, "booking_cancelled:{$booking->id}"),

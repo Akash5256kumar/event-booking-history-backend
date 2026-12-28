@@ -47,6 +47,12 @@ return [
         'sign_in_client_ids' => array_filter([env('GOOGLE_CLIENT_ID'), env('GOOGLE_IOS_CLIENT_ID'), env('GOOGLE_ANDROID_CLIENT_ID')]),
     ],
 
+    'zoho' => [
+        'client_id' => env('ZOHO_CLIENT_ID'),
+        'client_secret' => env('ZOHO_CLIENT_SECRET'),
+        'redirect' => env('ZOHO_REDIRECT_URI', rtrim((string) env('APP_URL'), '/').'/api/v1/oauth/zoho/callback'),
+    ],
+
     'microsoft' => [
         'client_id' => env('MICROSOFT_CLIENT_ID'),
         'client_secret' => env('MICROSOFT_CLIENT_SECRET'),

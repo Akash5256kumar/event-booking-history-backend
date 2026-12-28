@@ -54,7 +54,11 @@ class SandboxEmailProvider implements EmailProviderInterface
         File::ensureDirectoryExists($this->inbox($account));
 
         $state = $this->states->create($user->id, $this->providerKey, $account->id, sandbox: true);
-        $route = $this->providerKey === 'gmail' ? 'v1.oauth.google.callback' : 'v1.oauth.microsoft.callback';
+        $route = match ($this->providerKey) {
+            'gmail' => 'v1.oauth.google.callback',
+            'zoho' => 'v1.oauth.zoho.callback',
+            default => 'v1.oauth.microsoft.callback',
+        };
 
         return [
             'authorization_url' => route($route, ['code' => 'sandbox', 'state' => $state['state']]),

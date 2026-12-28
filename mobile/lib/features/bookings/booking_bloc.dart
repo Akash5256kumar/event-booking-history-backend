@@ -19,4 +19,6 @@ class BookingDetailsBloc extends RemoteBloc {
       method: 'POST',
     );
   }
+
+  Future<void> delete() => api.request(endpoint, method: 'DELETE');
 }

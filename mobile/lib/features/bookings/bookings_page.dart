@@ -128,7 +128,7 @@ class _BookingsPageState extends State<BookingsPage> {
             child: () => RefreshIndicator(
               onRefresh: context.read<BookingBloc>().refresh,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   if (state.rows.isEmpty) Reveal(child: _noBookings()),
@@ -159,7 +159,29 @@ class _BookingsPageState extends State<BookingsPage> {
         // Reloading after "Load more" would drop the extra pages.
         if (bloc.state.page <= 1) unawaited(bloc.refresh());
       },
-      child: page,
+      child: Stack(
+        children: [
+          page,
+          Positioned(
+            right: 20,
+            bottom: 16,
+            child: Reveal(
+              order: 3,
+              child: FloatingActionButton.extended(
+                heroTag: 'add-booking',
+                onPressed: () async {
+                  await context.push('/bookings/new');
+                  if (mounted) _load();
+                },
+                icon: const HubSvgIcon('actions/plus', color: Colors.white),
+                label: const Text('Add'),
+                foregroundColor: Colors.white,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

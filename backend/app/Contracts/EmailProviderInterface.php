@@ -14,7 +14,7 @@ use App\Models\User;
  */
 interface EmailProviderInterface
 {
-    /** Provider key: 'gmail' | 'outlook'. */
+    /** Provider key: 'gmail' | 'outlook' | 'zoho'. */
     public function key(): string;
 
     /** Start OAuth. @return array{authorization_url: string, state: string, expires_at: string} */

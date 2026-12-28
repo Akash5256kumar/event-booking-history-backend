@@ -42,6 +42,7 @@ class BookingResource extends JsonResource
             'passengers' => $this->metadata['passengers'] ?? [],
             'passenger_details' => $this->metadata['passenger_details'] ?? [],
             'details' => $this->metadata['details'] ?? [],
+            'notes' => $this->metadata['notes'] ?? null,
             'documents_count' => $this->documents_count,
             'sources_count' => $this->sources_count,
             'linked_event_id' => $this->eventLinks->first()?->event_id,

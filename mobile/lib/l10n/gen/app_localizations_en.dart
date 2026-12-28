@@ -52,6 +52,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(value, {
       'gmail': 'Gmail',
       'outlook': 'Outlook',
+      'zoho': 'Zoho Mail',
       'other': 'Email',
     });
     return '$_temp0';
@@ -507,6 +508,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(value, {
       'gmail': 'Gmail',
       'outlook': 'Outlook',
+      'zoho': 'Zoho Mail',
       'document': 'Uploaded document',
       'other': 'Added manually',
     });

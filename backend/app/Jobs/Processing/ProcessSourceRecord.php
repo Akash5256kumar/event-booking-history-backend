@@ -170,7 +170,7 @@ class ProcessSourceRecord implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     private function historical(SourceRecord $source, array $booking, array $result): bool
     {
-        if (! in_array($source->source_type, [SourceType::Gmail, SourceType::Outlook], true)) {
+        if (! in_array($source->source_type, [SourceType::Gmail, SourceType::Outlook, SourceType::Zoho], true)) {
             return false;
         }
         $account = $source->sourceMessage?->connectedAccount;

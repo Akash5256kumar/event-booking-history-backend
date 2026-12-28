@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/booking_api.dart';
+import '../../core/theme/app_colors.dart';
 import '../../shared/google_review_notice.dart';
 import '../../shared/history_import_watcher.dart';
 import '../../shared/hub_notice.dart';
@@ -15,6 +16,7 @@ import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
 import '../authentication/authentication_bloc.dart';
 import 'connected_accounts_bloc.dart';
+import 'mailbox_sync_card.dart';
 
 class ConnectedAccountsPage extends StatelessWidget {
   const ConnectedAccountsPage({super.key, this.callback});
@@ -103,6 +105,12 @@ class ConnectedAccountsPage extends StatelessWidget {
                       'Connect Outlook',
                       const Color(0xFF1466BD),
                       'Sync your Microsoft email account',
+                    ),
+                    (
+                      'zoho',
+                      'Connect Zoho Mail',
+                      AppColors.zohoGreen,
+                      'Sync your Zoho Mail inbox',
                     ),
                   ])
                     Padding(
@@ -218,6 +226,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                   switch (provider) {
                     'gmail' => 'accounts/gmail',
                     'outlook' => 'accounts/outlook',
+                    'zoho' => 'accounts/zoho',
                     _ => 'accounts/email',
                   },
                   accent: provider == 'gmail'
@@ -310,7 +319,7 @@ class ConnectedAccountsPage extends StatelessWidget {
               ),
             if (history != null) ...[
               const SizedBox(height: 10),
-              _HistoryStatus(history),
+              HistoryImportStatus(history),
             ],
             if (active) ...[
               const SizedBox(height: 10),
@@ -493,100 +502,3 @@ class ConnectedAccountsPage extends StatelessWidget {
 
 /// Shows where the latest email history import is: still working, finished
 /// (with how many bookings were added) or failed.
-class _HistoryStatus extends StatelessWidget {
-  const _HistoryStatus(this.history);
-
-  final Json history;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final added = (history['bookings_created'] as num? ?? 0).toInt();
-    final seen = (history['messages_seen'] as num? ?? 0).toInt();
-    final checked = (history['messages_checked'] as num? ?? 0).toInt().clamp(
-      0,
-      seen,
-    );
-    final found = '$added ${added == 1 ? 'booking' : 'bookings'} found';
-    final processing = HistoryImportWatcher.isRunning(history);
-    final (icon, color, title, message) = switch (history['status']) {
-      'failed' => (
-        'status/cancelled',
-        scheme.error,
-        'History import failed',
-        'Something went wrong. Please try again.',
-      ),
-      _ when !processing => (
-        'status/completed',
-        scheme.tertiary,
-        'Email history is ready',
-        added == 0
-            ? 'No new bookings were found.'
-            : '$added new ${added == 1 ? 'booking was' : 'bookings were'} added.',
-      ),
-      _ when seen == 0 => (
-        'actions/clock',
-        scheme.primary,
-        'Looking for your emails…',
-        'This can take a few minutes. We will notify you when it is done.',
-      ),
-      _ when checked >= seen => (
-        'actions/clock',
-        scheme.primary,
-        'Reading booking details…',
-        '$seen of $seen emails checked · $found',
-      ),
-      _ => (
-        'actions/clock',
-        scheme.primary,
-        'Processing your email history…',
-        '$checked of $seen emails checked · $found',
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: .18)),
-      ),
-      child: Row(
-        children: [
-          HubSvgIcon(icon, size: 22, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(color: color),
-                ),
-                const SizedBox(height: 2),
-                Text(message, style: theme.textTheme.bodySmall),
-                if (processing && seen > 0) ...[
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: checked / seen),
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, value, _) => LinearProgressIndicator(
-                        value: value,
-                        minHeight: 6,
-                        color: color,
-                        backgroundColor: color.withValues(alpha: .14),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

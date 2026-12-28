@@ -16,6 +16,7 @@ import 'features/authentication/authentication_bloc.dart';
 import 'features/authentication/authentication_page.dart';
 import 'features/bookings/booking_bloc.dart';
 import 'features/bookings/booking_details_page.dart';
+import 'features/bookings/booking_form_page.dart';
 import 'features/bookings/bookings_page.dart';
 import 'features/calendar/calendar_page.dart';
 import 'features/calendar/calendars_page.dart';
@@ -167,6 +168,19 @@ class _BookingHubState extends State<BookingHub> {
           routes: [GoRoute(path: 'accounts', builder: _connectedAccounts)],
         ),
         GoRoute(path: '/oauth-complete', builder: (_, _) => const _Splash()),
+        // Listed before the shell so `/bookings/new` is not read as a booking id.
+        GoRoute(
+          path: '/bookings/new',
+          builder: (_, _) => BookingFormPage(api: api),
+        ),
+        GoRoute(
+          path: '/bookings/:id/edit',
+          builder: (_, state) {
+            final id = int.tryParse(state.pathParameters['id']!);
+            if (id == null) return const _Missing();
+            return BookingFormPage(api: api, bookingId: id);
+          },
+        ),
         ShellRoute(
           builder: (_, state, child) =>
               _Navigation(path: state.uri.path, child: child),

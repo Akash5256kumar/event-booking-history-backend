@@ -19,5 +19,7 @@ class BookingUpdated
         public readonly Booking $booking,
         public readonly array $changes = [],
         public readonly bool $needsVerification = false,
+        // The person made this change in the app, so there is nothing to notify them about.
+        public readonly bool $byUser = false,
     ) {}
 }

@@ -13,7 +13,7 @@
   "bookingsTitle": "My bookings",
   "calendarConnectionsTitle": "Connected calendars",
   "calendarTitle": "Calendar",
-  "coreAccountProvider": "{value, select, gmail{Gmail} outlook{Outlook} other{Email}}",
+  "coreAccountProvider": "{value, select, gmail{Gmail} outlook{Outlook} zoho{Zoho Mail} other{Email}}",
   "@coreAccountProvider": {
     "placeholders": {
       "value": {
@@ -222,7 +222,7 @@
   "coreSessionExpired": "Your session has expired. Please sign in again.",
   "coreShowPassword": "Show password",
   "coreSkip": "Skip",
-  "coreSourceType": "{value, select, gmail{Gmail} outlook{Outlook} document{Uploaded document} other{Added manually}}",
+  "coreSourceType": "{value, select, gmail{Gmail} outlook{Outlook} zoho{Zoho Mail} document{Uploaded document} other{Added manually}}",
   "@coreSourceType": {
     "placeholders": {
       "value": {

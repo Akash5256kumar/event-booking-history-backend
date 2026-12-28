@@ -13,6 +13,7 @@ use App\Models\BookingSource;
 use App\Models\BookingStatusHistory;
 use App\Models\UserReminder;
 use App\Services\Bookings\BookingUpsertService;
+use App\Services\Bookings\ManualBookingService;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -116,6 +117,30 @@ class BookingsController extends Controller
     {
         return ApiResponse::success($request->user()->bookings()->findOrFail($id)->statusHistory()->get()
             ->map($this->historyItem(...)));
+    }
+
+    /** Add a booking or event by hand (POST /bookings); every field is optional. */
+    public function store(Request $request, ManualBookingService $service): JsonResponse
+    {
+        $booking = $service->create($request->user(), $request->validate(ManualBookingService::rules()));
+
+        return $this->detail($this->listing($request)->findOrFail($booking->id))->setStatusCode(201);
+    }
+
+    /** Edit any of the person's bookings (PATCH /bookings/{id}); only the fields sent change. */
+    public function update(Request $request, int $id, ManualBookingService $service): JsonResponse
+    {
+        $data = $request->validate(ManualBookingService::rules());
+        DB::transaction(fn () => $service->update($request->user()->bookings()->lockForUpdate()->findOrFail($id), $request->user(), $data));
+
+        return $this->show($request, $id);
+    }
+
+    public function destroy(Request $request, int $id, ManualBookingService $service): JsonResponse
+    {
+        DB::transaction(fn () => $service->delete($request->user()->bookings()->lockForUpdate()->findOrFail($id), $request->user()));
+
+        return ApiResponse::success();
     }
 
     public function confirm(Request $request, int $id, BookingUpsertService $service): JsonResponse
