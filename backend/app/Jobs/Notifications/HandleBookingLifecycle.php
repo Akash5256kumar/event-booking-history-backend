@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Events\EventBookingMatcher;
 use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderGenerator;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,8 +29,10 @@ class HandleBookingLifecycle implements ShouldQueue
     /** Fields whose change is worth telling the user about. */
     private const MEANINGFUL = [
         'start_datetime' => 'time', 'end_datetime' => 'time', 'location' => 'location', 'destination' => 'location',
-        'venue' => 'location', 'address' => 'location', 'booking_status' => 'status',
+        'venue' => 'location', 'address' => 'location', 'booking_status' => 'status', 'details' => 'details',
     ];
+
+    private const PLACE_LABELS = ['venue' => 'venue', 'location' => 'location', 'destination' => 'destination', 'address' => 'address'];
 
     public int $tries = 3;
 
@@ -95,10 +98,50 @@ class HandleBookingLifecycle implements ShouldQueue
             return;
         }
 
-        $labels = array_values(array_unique(array_map(fn ($f) => self::MEANINGFUL[$f], array_keys($changed))));
-        $body = "{$booking->title}: ".implode(', ', $labels).' changed.';
+        [$title, $body] = $this->changeMessage($user, $booking, $changed);
         $key = "booking_modified:{$booking->id}:".substr(sha1(json_encode(array_map(fn ($c) => is_array($c) ? ($c['new'] ?? null) : $c, $changed))), 0, 16);
 
-        $notifications->send($user, 'booking_modified', 'Booking updated', $body, $route, $key);
+        $notifications->send($user, 'booking_modified', $title, $body, $route, $key);
+    }
+
+    /**
+     * Spells out what changed: "Now Tue 30 Dec, 7:25 AM (was 6:40 AM). Gate: B12."
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function changeMessage(User $user, Booking $booking, array $changed): array
+    {
+        $timezone = $booking->timezone ?: $user->timezone();
+        $parts = [];
+        $title = null;
+
+        if ($new = $changed['start_datetime']['new'] ?? null) {
+            $title = 'Time changed';
+            $after = CarbonImmutable::parse($new)->setTimezone($timezone);
+            $before = ($old = $changed['start_datetime']['old'] ?? null) ? CarbonImmutable::parse($old)->setTimezone($timezone) : null;
+            $parts[] = 'Now '.$after->format('D j M, g:i A')
+                .($before ? ' (was '.$before->format($before->isSameDay($after) ? 'g:i A' : 'D j M, g:i A').')' : '');
+        }
+        foreach (self::PLACE_LABELS as $field => $label) {
+            if (filled($value = $changed[$field]['new'] ?? null)) {
+                $title ??= ucfirst($label).' changed';
+                $parts[] = 'New '.$label.': '.$value;
+            }
+        }
+        $details = (array) ($changed['details']['new'] ?? []);
+        foreach ($details as $label => $value) {
+            $parts[] = "{$label}: {$value}";
+        }
+        if ($details !== []) {
+            $title ??= count($details) === 1 ? array_key_first($details).' updated' : 'Travel update';
+        }
+
+        if ($parts === []) {
+            $labels = array_values(array_unique(array_map(fn ($f) => self::MEANINGFUL[$f], array_keys($changed))));
+
+            return ['Booking updated', "{$booking->title}: ".implode(', ', $labels).' changed.'];
+        }
+
+        return ["{$title}: {$booking->title}", implode('. ', $parts).'.'];
     }
 }

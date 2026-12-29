@@ -81,6 +81,44 @@ class _BookingsApi extends BookingApi {
   };
 }
 
+class _TravelUpdateApi extends _BookingsApi {
+  static final Json updated = {
+    ..._BookingsApi.booking,
+    'details': [
+      {'label': 'Flight number', 'value': 'SB 204'},
+      {'label': 'Gate', 'value': 'B12'},
+    ],
+    'live_status_url':
+        'https://www.google.com/search?q=SB204%20flight%20status',
+    'last_change': {
+      'at': '2027-01-10T09:00:00Z',
+      'summary': 'Your departure gate has changed.',
+      'fields': ['details'],
+      'changes': {
+        'details': {
+          'old': {'Gate': 'B7'},
+          'new': {'Gate': 'B12'},
+        },
+      },
+    },
+  };
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async => switch (path) {
+    '/bookings' => {
+      'data': [updated],
+      'meta': {'last_page': 1},
+    },
+    '/bookings/42' => {'data': updated},
+    _ => await super.request(path, method: method, data: data, query: query),
+  };
+}
+
 class _ManualBookingApi extends _BookingsApi {
   Json? saved;
 
@@ -275,6 +313,24 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       1,
     );
+  });
+
+  testWidgets('shows an emailed gate change and the live status link', (
+    tester,
+  ) async {
+    await tester.pumpWidget(BookingHub(api: _TravelUpdateApi()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Bookings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate updated'), findsOneWidget);
+
+    await tester.tap(find.text('Delhi to Mumbai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate updated'), findsOneWidget);
+    expect(find.text('Your departure gate has changed.'), findsOneWidget);
+    expect(find.text('B7'), findsOneWidget);
+    expect(find.text('Live status'), findsOneWidget);
   });
 
   testWidgets('adds a booking by hand and edits it from its details', (

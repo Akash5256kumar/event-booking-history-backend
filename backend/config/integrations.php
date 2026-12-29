@@ -74,5 +74,6 @@ return [
         'movie', 'cinema', 'show', 'concert', 'event', 'registration', 'registered', 'appointment', 'table', 'dining',
         'restaurant', 'stay', 'voucher', 'seat', 'journey', 'trip', 'travel', 'conference', 'workshop', 'webinar',
         'summit', 'match', 'stadium', 'rescheduled', 'modified', 'payment', 'paid', 'guest', 'rsvp', 'pass',
+        'delayed', 'delay', 'retimed', 'schedule change', 'gate change', 'platform', 'departure',
     ],
 ];

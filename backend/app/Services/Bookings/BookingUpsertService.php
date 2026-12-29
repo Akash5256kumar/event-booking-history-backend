@@ -46,7 +46,10 @@ final class BookingUpsertService
     /** Metadata a later email may refresh (e.g. a chart-prepared mail adds berths). */
     private const REFRESHABLE_METADATA = ['seat', 'passenger_details'];
 
-    public function __construct(private readonly BookingMatcher $matcher) {}
+    public function __construct(
+        private readonly BookingMatcher $matcher,
+        private readonly TravelUpdates $travelUpdates,
+    ) {}
 
     /**
      * @param  array  $data  validated booking data (BookingDataValidator output)
@@ -250,6 +253,10 @@ final class BookingUpsertService
             if ($new !== null && $this->normalise($field, $new) !== $this->current($booking, $field)) {
                 $changes[$field] = ['old' => $this->current($booking, $field), 'new' => $this->normalise($field, $new)];
             }
+        }
+        // Gate, terminal, platform or delay updates live in the key facts, not in columns.
+        if ($details = $this->travelUpdates->detailChanges((array) ($booking->metadata['details'] ?? []), (array) ($data['details'] ?? []))) {
+            $changes['details'] = $details;
         }
         $from = $booking->booking_status->value;
         $reason = $data['change_summary'] ?? 'Booking modified';

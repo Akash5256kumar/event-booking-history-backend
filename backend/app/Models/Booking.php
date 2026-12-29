@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Booking extends Model
@@ -58,6 +59,15 @@ class Booking extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(BookingStatusHistory::class)->orderByDesc('id');
+    }
+
+    /** Latest change an operator email applied (time, gate, platform, cancellation…); unconfirmed ones excluded. */
+    public function latestChange(): HasOne
+    {
+        return $this->hasOne(BookingStatusHistory::class)->ofMany(['id' => 'max'], fn (Builder $query) => $query
+            ->where('changed_by', 'system')
+            ->whereNotNull('changes')
+            ->whereNotLike('reason', 'Pending verification%'));
     }
 
     public function eventLinks(): HasMany

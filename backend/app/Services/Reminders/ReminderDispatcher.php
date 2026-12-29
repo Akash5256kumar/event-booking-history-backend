@@ -80,9 +80,12 @@ class ReminderDispatcher
             }
 
             $renewal = $booking->category === BookingCategory::Subscription;
+            $when = $this->relative($booking->start_datetime);
+            [$title, $body] = $renewal
+                ? ["Renewing soon: {$booking->title}", "Renews {$when}."]
+                : ["Upcoming: {$booking->title}", $this->travelTip($booking, $reminder->offset_minutes, $when)];
 
-            return ['booking_reminder', $renewal ? "Renewing soon: {$booking->title}" : "Upcoming: {$booking->title}",
-                ($renewal ? 'Renews ' : 'Starts ').$this->relative($booking->start_datetime).'.',
+            return ['booking_reminder', $title, $body,
                 ['route' => "/bookings/{$booking->id}", 'booking_id' => $booking->id, 'reminder_id' => $reminder->id], $booking->start_datetime];
         }
 
@@ -93,6 +96,30 @@ class ReminderDispatcher
 
         return ['event_reminder', "Event reminder: {$event->title}", 'Starts '.$this->relative($event->start_datetime).'.',
             ['route' => "/events/{$event->id}", 'event_id' => $event->id, 'reminder_id' => $reminder->id], $event->start_datetime];
+    }
+
+    /** What to do now, by trip type and how far away it is: "Web check-in is usually open now." */
+    private function travelTip(Booking $booking, int $offsetMinutes, string $when): string
+    {
+        $tip = match ($booking->subcategory) {
+            'flight' => match (true) {
+                $offsetMinutes > 2880 => null,
+                $offsetMinutes > 300 => 'Web check-in is usually open now.',
+                default => 'Time to head to the airport. Check the live flight status for delays or gate changes.',
+            },
+            'train' => $offsetMinutes <= 300 ? 'The chart is usually ready now. Check your coach, berth and platform.' : null,
+            'bus' => $offsetMinutes <= 300 ? 'Keep your boarding point and ticket handy.' : null,
+            'hotel', 'resort' => $offsetMinutes <= 1440 ? 'Keep your booking ID and a photo ID ready for check-in.' : null,
+            default => null,
+        };
+        $verb = match ($booking->subcategory) {
+            'flight' => 'Departs',
+            'train', 'bus' => 'Leaves',
+            'hotel', 'resort' => 'Check-in',
+            default => 'Starts',
+        };
+
+        return "{$verb} {$when}.".($tip ? " {$tip}" : '');
     }
 
     private function relative(CarbonInterface $start): string

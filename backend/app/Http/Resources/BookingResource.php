@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Booking;
+use App\Services\Bookings\TravelUpdates;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,6 +12,8 @@ class BookingResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $updates = app(TravelUpdates::class);
+
         return [
             'id' => $this->id,
             'title' => $this->title,
@@ -43,6 +46,9 @@ class BookingResource extends JsonResource
             'passenger_details' => $this->metadata['passenger_details'] ?? [],
             'details' => $this->metadata['details'] ?? [],
             'notes' => $this->metadata['notes'] ?? null,
+            // Latest operator update from email (new time, gate, platform, cancellation) and the official status page.
+            'last_change' => $this->relationLoaded('latestChange') ? $updates->lastChange($this->latestChange) : null,
+            'live_status_url' => $updates->liveStatusUrl($this->resource),
             'documents_count' => $this->documents_count,
             'sources_count' => $this->sources_count,
             'linked_event_id' => $this->eventLinks->first()?->event_id,

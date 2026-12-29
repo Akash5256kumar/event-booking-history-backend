@@ -8,6 +8,7 @@ import '../../shared/hub_widgets.dart';
 import '../../shared/remote_bloc.dart';
 import '../../shared/remote_view.dart';
 import 'booking_bloc.dart';
+import 'travel_updates.dart';
 import '../notifications/reminders_page.dart';
 
 class BookingDetailsPage extends StatelessWidget {
@@ -158,11 +159,18 @@ class BookingDetailsPage extends StatelessWidget {
                   ],
                 ),
               ),
+              TravelUpdateCard(booking),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 9,
                 runSpacing: 8,
                 children: [
+                  if (liveStatusUrl(booking) case final String url)
+                    _BookingAction(
+                      icon: 'actions/clock',
+                      title: 'Live status',
+                      onTap: () => openWebLink(context, url),
+                    ),
                   _BookingAction(
                     icon: 'navigation/calendar',
                     title: 'Calendar',

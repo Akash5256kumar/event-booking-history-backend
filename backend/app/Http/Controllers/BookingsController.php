@@ -160,12 +160,12 @@ class BookingsController extends Controller
     private function listing(Request $request): Builder
     {
         return Booking::query()->ownedBy($request->user())->withCount(['documents', 'sources'])
-            ->with(['eventLinks' => fn ($query) => $query->orderByDesc('confidence')->orderBy('id')]);
+            ->with(['latestChange', 'eventLinks' => fn ($query) => $query->orderByDesc('confidence')->orderBy('id')]);
     }
 
     private function detail(Booking $booking): JsonResponse
     {
-        $booking->load(['documents', 'statusHistory', 'reminders', 'sources.sourceRecord.sourceMessage.connectedAccount']);
+        $booking->load(['latestChange', 'documents', 'statusHistory', 'reminders', 'sources.sourceRecord.sourceMessage.connectedAccount']);
 
         return ApiResponse::success([
             ...(new BookingResource($booking))->resolve(),

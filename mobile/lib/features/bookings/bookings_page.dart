@@ -13,6 +13,7 @@ import '../../shared/hub_widgets.dart';
 import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 import 'booking_bloc.dart';
+import 'travel_updates.dart';
 
 class BookingsPage extends StatefulWidget {
   const BookingsPage({this.initialTimeline = defaultTimeline, super.key});
@@ -438,6 +439,13 @@ class BookingCard extends StatelessWidget {
                         HubPill(
                           review ? 'Needs verification' : label(status),
                           accent: review ? scheme.secondary : scheme.error,
+                        ),
+                      if (travelUpdateBadge(booking) case final String update
+                          when !review)
+                        HubPill(
+                          update,
+                          asset: 'actions/notification',
+                          accent: travelUpdateColor(context),
                         ),
                     ],
                   ),
