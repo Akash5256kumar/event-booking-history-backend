@@ -64,6 +64,8 @@ class ZohoMailTest extends TestCase
                 ['folderId' => '11', 'folderName' => 'Sent', 'folderType' => 'Sent'],
                 ['folderId' => '10', 'folderName' => 'Inbox', 'folderType' => 'Inbox'],
             ]]),
+            // The first incremental sync runs right after connecting; nothing new yet.
+            self::MAIL.'/messages/view*' => Http::response(['data' => []]),
         ]);
         $user = User::factory()->create();
         $state = $this->withToken($user->createToken('Owner')->plainTextToken)
@@ -81,6 +83,7 @@ class ZohoMailTest extends TestCase
         $this->assertSame('zoho-refresh', $account->credential->refresh_token);
         $this->assertNotNull($account->cursor('zoho_received_time'));
         $this->assertNotNull($account->cursor_established_at);
+        $this->assertNotNull($account->last_synced_at);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://accounts.zoho.in/oauth/v2/token'
             && $request['code'] === 'zoho-code'
             && ! isset($request['code_verifier']));

@@ -2,7 +2,9 @@ import 'package:booking_hub/core/network/booking_api.dart';
 import 'package:booking_hub/core/storage/preferences_store.dart';
 import 'package:booking_hub/core/theme/app_theme.dart';
 import 'package:booking_hub/features/calendar/calendars_page.dart';
+import 'package:booking_hub/features/connected_accounts/mailbox_sync_card.dart';
 import 'package:booking_hub/main.dart';
+import 'package:booking_hub/shared/history_import_watcher.dart';
 import 'package:booking_hub/shared/hub_widgets.dart';
 import 'package:booking_hub/shared/remote_bloc.dart';
 import 'package:dio/dio.dart';
@@ -204,6 +206,48 @@ class _OnboardingApi extends _BookingsApi {
 }
 
 void main() {
+  test('a new mailbox counts as syncing only until its first sync', () {
+    final now = DateTime.utc(2026, 12, 30, 10);
+    Json mailbox(Map<String, Object?> extra) => {
+      'status': 'active',
+      'connected_at': '2026-12-30T09:58:00Z',
+      'last_synced_at': null,
+      ...extra,
+    };
+    bool waiting(Json account) =>
+        HistoryImportWatcher.awaitingFirstSync(account, now: now);
+
+    expect(waiting(mailbox({})), isTrue);
+    expect(
+      waiting(mailbox({'last_synced_at': '2026-12-30T09:59:00Z'})),
+      isFalse,
+    );
+    expect(waiting(mailbox({'status': 'paused'})), isFalse);
+    expect(waiting(mailbox({'connected_at': '2026-12-30T09:00:00Z'})), isFalse);
+  });
+
+  testWidgets('a just-connected mailbox shows that its inbox is syncing', (
+    tester,
+  ) async {
+    final account = {
+      'id': 7,
+      'provider': 'gmail',
+      'email': 'asha@example.test',
+      'status': 'active',
+      'connected_at': DateTime.now().toUtc().toIso8601String(),
+      'last_synced_at': null,
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: MailboxSyncCard(account)),
+      ),
+    );
+    expect(find.text('Syncing your inbox…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Not synced yet'), findsNothing);
+  });
+
   test(
     'sign-out unregisters the saved notification token after restart',
     () async {

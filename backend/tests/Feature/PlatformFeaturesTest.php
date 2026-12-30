@@ -355,6 +355,8 @@ class PlatformFeaturesTest extends TestCase
             'https://gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
                 'emailAddress' => 'gmail@example.test', 'historyId' => '1200',
             ]),
+            // The first incremental sync runs right after connecting; nothing new yet.
+            'https://gmail.googleapis.com/gmail/v1/users/me/history*' => Http::response(['historyId' => '1200']),
         ]);
         $user = User::factory()->create();
         $authorization = $this->withToken($user->createToken('Owner')->plainTextToken)
@@ -370,7 +372,10 @@ class PlatformFeaturesTest extends TestCase
         $this->assertNotNull($account->cursor_established_at);
         $this->assertSame('1200', $account->cursor('gmail_history_id')->cursor_value);
         $this->assertDatabaseCount('source_messages', 0);
-        Http::assertSentCount(2);
+        // Synced once straight away, so the app shows "Last sync" instead of "Not synced yet".
+        $this->assertNotNull($account->last_synced_at);
+        $this->assertDatabaseHas('sync_logs', ['connected_account_id' => $account->id, 'trigger' => 'initial', 'status' => 'success']);
+        Http::assertSentCount(3);
     }
 
     public function test_mailbox_history_lists_all_pages_using_provider_date_filters(): void

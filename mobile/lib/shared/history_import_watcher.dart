@@ -5,7 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/network/booking_api.dart';
 
-/// Keeps screens fresh while an email history import is running.
+/// Keeps screens fresh while an email history import is running or a newly
+/// connected mailbox waits for its first sync.
 ///
 /// It checks the mailboxes every [interval] only while some import is still
 /// being processed, and stops once every import is done. Each check bumps
@@ -32,6 +33,21 @@ class HistoryImportWatcher {
       (history['status'] == 'running' ||
           (history['status'] == 'success' && history['completed_at'] == null));
 
+  /// True while a just-connected mailbox ([account]) waits for its first sync.
+  ///
+  /// The server syncs right after connecting; after [firstSyncWindow] without
+  /// one we stop calling it "syncing" (the scheduled poll will catch up).
+  static bool awaitingFirstSync(Json account, {DateTime? now}) {
+    if (account['status'] != 'active' || account['last_synced_at'] != null) {
+      return false;
+    }
+    final connected = DateTime.tryParse('${account['connected_at']}');
+    return connected != null &&
+        (now ?? DateTime.now()).difference(connected) < firstSyncWindow;
+  }
+
+  static const firstSyncWindow = Duration(minutes: 10);
+
   /// Looks at the mailboxes once and starts or stops the periodic checks.
   ///
   /// Pass [justQueued] right after asking for an import: the server may take
@@ -48,7 +64,9 @@ class HistoryImportWatcher {
       if (_disposed) return;
       final accounts = (response['data'] as List? ?? const []).cast<Json>();
       final running =
-          accounts.any((a) => isRunning(a['latest_history_sync'])) ||
+          accounts.any(
+            (a) => isRunning(a['latest_history_sync']) || awaitingFirstSync(a),
+          ) ||
           (_keepUntil?.isAfter(DateTime.now()) ?? false);
       final wasActive = active;
       if (running && !wasActive) {

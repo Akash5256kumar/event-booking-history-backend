@@ -26,6 +26,7 @@ class MailboxSyncCard extends StatelessWidget {
     final status = account['status'];
     final provider = account['provider'];
     final history = account['latest_history_sync'] as Json?;
+    final firstSync = HistoryImportWatcher.awaitingFirstSync(account);
     final brand = switch (provider) {
       'gmail' => AppColors.gmailRed,
       'outlook' => AppColors.outlookBlue,
@@ -130,15 +131,27 @@ class MailboxSyncCard extends StatelessWidget {
                                   const SizedBox(height: AppSpacing.x1),
                                   Row(
                                     children: [
-                                      HubSvgIcon(
-                                        'actions/clock',
-                                        size: AppSizes.iconXs,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
+                                      if (firstSync)
+                                        SizedBox.square(
+                                          dimension: AppSizes.iconXs,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.6,
+                                            color: brand,
+                                          ),
+                                        )
+                                      else
+                                        HubSvgIcon(
+                                          'actions/clock',
+                                          size: AppSizes.iconXs,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                       const SizedBox(width: AppSpacing.x1),
                                       Flexible(
                                         child: Text(
-                                          account['last_synced_at'] == null
+                                          firstSync
+                                              ? 'Syncing your inbox…'
+                                              : account['last_synced_at'] ==
+                                                    null
                                               ? 'Not synced yet'
                                               : 'Last sync ${dateLabel(account['last_synced_at'])}',
                                           maxLines: 1,

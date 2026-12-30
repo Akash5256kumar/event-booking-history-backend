@@ -9,6 +9,7 @@ use App\Integrations\Email\Exceptions\OAuthCallbackException;
 use App\Integrations\Email\Exceptions\ProviderException;
 use App\Integrations\Email\Exceptions\ReauthRequiredException;
 use App\Integrations\Email\OAuth\OAuthStateStore;
+use App\Jobs\Sync\SyncConnectedAccount;
 use App\Models\ConnectedAccount;
 use App\Models\IntegrationCredential;
 use App\Models\User;
@@ -136,6 +137,15 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
         } catch (Throwable $e) {
             // Push notifications are an optimisation; the scheduled fallback poll covers gaps.
             Log::warning('email.subscription_failed', ['provider' => $this->key(), 'account_id' => $account->id, 'error' => $e::class]);
+        }
+
+        // First incremental sync right away, so the mailbox shows "Last sync" within seconds
+        // instead of waiting for the next scheduled poll.
+        try {
+            SyncConnectedAccount::dispatch($account->id, 'initial');
+        } catch (Throwable $e) {
+            // Never fail the connection over it: the scheduled poll retries.
+            report($e);
         }
 
         return $account->refresh();
