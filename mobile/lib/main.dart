@@ -139,6 +139,8 @@ class _BookingHubState extends State<BookingHub> {
                 : '/accounts',
             queryParameters: {
               'status': route.uri.queryParameters['status'] ?? 'error',
+              if (route.uri.queryParameters['error'] case final String error)
+                'error': error,
               if (emailSetup) 'email': '1',
             },
           ).toString();
@@ -300,6 +302,7 @@ class _BookingHubState extends State<BookingHub> {
         ],
         child: ConnectedAccountsPage(
           callback: state.uri.queryParameters['status'],
+          callbackError: state.uri.queryParameters['error'],
         ),
       );
 

@@ -54,6 +54,33 @@ class _BookingsPageState extends State<BookingsPage> {
   late String _timeline = widget.initialTimeline;
   Json _advanced = const {};
 
+  /// Whether a mailbox is connected; null until known. Decides whether the
+  /// empty list asks to connect an email or says bookings are on their way.
+  bool? _hasMailbox;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_checkMailboxes());
+  }
+
+  Future<void> _checkMailboxes() async {
+    try {
+      final response = await context.read<BookingApi>().request(
+        '/connected-accounts',
+      );
+      final accounts = (response['data'] as List? ?? const []).cast<Json>();
+      if (!mounted) return;
+      setState(
+        () => _hasMailbox = accounts.any(
+          (account) => account['status'] != 'disconnected',
+        ),
+      );
+    } on ApiFailure {
+      // Keep the neutral empty state; it is only a hint.
+    }
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -116,7 +143,11 @@ class _BookingsPageState extends State<BookingsPage> {
               ),
               suffixIcon: IconButton(
                 onPressed: _filtersDialog,
-                icon: const HubSvgIcon('actions/filter'),
+                icon: Badge(
+                  isLabelVisible: _BookingFilters.activeCount(_advanced) > 0,
+                  label: Text('${_BookingFilters.activeCount(_advanced)}'),
+                  child: const HubSvgIcon('actions/filter'),
+                ),
                 tooltip: 'More booking filters',
               ),
             ),
@@ -210,11 +241,21 @@ class _BookingsPageState extends State<BookingsPage> {
         'past' => 'Completed bookings will show up here.',
         'cancelled' => 'No cancelled bookings. Nice!',
         'unscheduled' => 'Every booking has a date.',
-        _ => 'Connect an email account to import your bookings.',
+        _ => switch (_hasMailbox) {
+          true =>
+            'Bookings from your connected email will show up here as they arrive.',
+          false => 'Connect an email account to import your bookings.',
+          null => 'Your bookings will show up here.',
+        },
       },
-      // Only the unfiltered view points to importing more bookings.
-      actionLabel: _timeline == 'all' ? 'Connect email' : null,
-      onAction: () => context.push('/accounts'),
+      // Only the unfiltered view, with no mailbox yet, asks to connect one.
+      actionLabel: _timeline == 'all' && _hasMailbox == false
+          ? 'Connect email'
+          : null,
+      onAction: () async {
+        await context.push('/accounts');
+        if (mounted) unawaited(_checkMailboxes());
+      },
     );
   }
 
@@ -223,10 +264,15 @@ class _BookingsPageState extends State<BookingsPage> {
     await perform(context, () async {
       final providers = await bloc.providers();
       if (!mounted) return;
-      final filters = await showDialog<Json>(
+      final filters = await showModalBottomSheet<Json>(
         context: context,
-        builder: (_) =>
-            _BookingFilters(initial: _advanced, providers: providers),
+        isScrollControlled: true,
+        useRootNavigator: true,
+        builder: (_) => _BookingFilters(
+          initial: _advanced,
+          providers: providers,
+          timeline: _timeline,
+        ),
       );
       if (!mounted || filters == null) return;
       setState(() => _advanced = filters);
@@ -235,10 +281,43 @@ class _BookingsPageState extends State<BookingsPage> {
   }
 }
 
+/// Bottom sheet for the filters beyond the timeline tabs: category, order,
+/// dates and (when there is a choice) provider. Pops the chosen query, `{}`
+/// for "Clear all", or null when dismissed.
 class _BookingFilters extends StatefulWidget {
-  const _BookingFilters({required this.initial, required this.providers});
+  const _BookingFilters({
+    required this.initial,
+    required this.providers,
+    required this.timeline,
+  });
   final Json initial;
   final List<String> providers;
+  final String timeline;
+
+  /// Order the list uses when no sort is chosen; mirrors the server.
+  static String defaultSort(String timeline) =>
+      timeline == 'past' ? 'start_desc' : 'start_asc';
+
+  /// How many filters [query] applies, for the badge on the filter button.
+  /// The order is not a filter, so it is not counted.
+  static int activeCount(Json query) =>
+      ['category', 'provider', 'from'].where(query.containsKey).length;
+
+  static const categories = {
+    'travel': 'Travel',
+    'accommodation': 'Stays',
+    'entertainment': 'Events',
+    'sports': 'Sports',
+    'professional': 'Work',
+    'subscription': 'Subscriptions',
+    'other': 'Other',
+  };
+
+  static const sorts = {
+    'start_asc': 'Soonest first',
+    'start_desc': 'Latest first',
+    'created_desc': 'Recently added',
+  };
 
   @override
   State<_BookingFilters> createState() => _BookingFiltersState();
@@ -247,126 +326,179 @@ class _BookingFilters extends StatefulWidget {
 class _BookingFiltersState extends State<_BookingFilters> {
   late String? _category = widget.initial['category'] as String?;
   late String? _provider = widget.initial['provider'] as String?;
-  late String? _status = widget.initial['status'] as String?;
-  late String? _sort = widget.initial['sort'] as String?;
-  late DateTime? _from = DateTime.tryParse(
-    widget.initial['from'] as String? ?? '',
-  );
-  late DateTime? _to = DateTime.tryParse(widget.initial['to'] as String? ?? '');
+  late String _sort =
+      widget.initial['sort'] as String? ??
+      _BookingFilters.defaultSort(widget.timeline);
+  late DateTimeRange? _dates = _initialDates();
+
+  DateTimeRange? _initialDates() {
+    final from = DateTime.tryParse(widget.initial['from'] as String? ?? '');
+    final to = DateTime.tryParse(widget.initial['to'] as String? ?? '');
+    return from == null ? null : DateTimeRange(start: from, end: to ?? from);
+  }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Booking filters'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _dropdown('Provider', _provider, {
-            for (final provider in widget.providers) provider: provider,
-          }, (value) => _provider = value),
-          const SizedBox(height: 10),
-          _dropdown('Category', _category, const {
-            'travel': 'Travel',
-            'accommodation': 'Accommodation',
-            'entertainment': 'Entertainment',
-            'sports': 'Sports',
-            'professional': 'Professional',
-            'subscription': 'Subscriptions',
-            'other': 'Other',
-          }, (value) => _category = value),
-          const SizedBox(height: 10),
-          _dropdown('Status', _status, {
-            for (final value in [
-              'confirmed',
-              'pending_verification',
-              'active',
-              'completed',
-              'cancelled',
-              'modified',
-              'refunded',
-              'partially_refunded',
-              'failed',
-              'detected',
-              'unknown',
-            ])
-              value: label(value),
-          }, (value) => _status = value),
-          const SizedBox(height: 10),
-          _dropdown('Sort by', _sort, const {
-            'start_asc': 'Earliest start',
-            'start_desc': 'Latest start',
-            'created_desc': 'Recently added',
-          }, (value) => _sort = value),
-          ListTile(
-            title: Text(
-              _from == null ? 'Start date' : DateFormat.yMMMd().format(_from!),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dates = _dates;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Filter bookings', style: theme.textTheme.titleLarge),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _heading('Category'),
+                    _chips<String?>(
+                      {null: 'All', ..._BookingFilters.categories},
+                      _category,
+                      (value) => _category = value,
+                    ),
+                    _heading('Order'),
+                    _chips<String>(
+                      _BookingFilters.sorts,
+                      _sort,
+                      (value) => _sort = value,
+                    ),
+                    _heading('Dates'),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _pickDates,
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          prefixIcon: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: HubSvgIcon('navigation/calendar'),
+                          ),
+                          suffixIcon: dates == null
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear dates',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () =>
+                                      setState(() => _dates = null),
+                                ),
+                        ),
+                        child: Text(
+                          dates == null ? 'Any date' : _rangeLabel(dates),
+                          style: dates == null
+                              ? theme.textTheme.bodyLarge?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                )
+                              : theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
+                    if (widget.providers.length > 1) ...[
+                      _heading('Provider'),
+                      DropdownButtonFormField<String>(
+                        initialValue: widget.providers.contains(_provider)
+                            ? _provider
+                            : null,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem(child: Text('Any provider')),
+                          for (final provider in widget.providers)
+                            DropdownMenuItem(
+                              value: provider,
+                              child: Text(provider),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() => _provider = value),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            onTap: () => _pickDate(start: true),
-          ),
-          ListTile(
-            title: Text(
-              _to == null ? 'End date' : DateFormat.yMMMd().format(_to!),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        Navigator.pop(context, <String, dynamic>{}),
+                    child: const Text('Clear all'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, _query()),
+                    child: const Text('Show results'),
+                  ),
+                ),
+              ],
             ),
-            onTap: () => _pickDate(start: false),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context, <String, dynamic>{}),
-        child: const Text('Clear'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, <String, dynamic>{
-          if (_provider != null) 'provider': _provider,
-          if (_category != null) 'category': _category,
-          if (_status != null) 'status': _status,
-          if (_sort != null) 'sort': _sort,
-          if (_from != null) 'from': DateFormat('yyyy-MM-dd').format(_from!),
-          if (_to != null) 'to': DateFormat('yyyy-MM-dd').format(_to!),
-        }),
-        child: const Text('Apply'),
-      ),
-    ],
+    );
+  }
+
+  Json _query() {
+    final dates = _dates;
+    final format = DateFormat('yyyy-MM-dd');
+    return {
+      if (_category != null) 'category': _category,
+      if (_provider != null && widget.providers.contains(_provider))
+        'provider': _provider,
+      if (_sort != _BookingFilters.defaultSort(widget.timeline)) 'sort': _sort,
+      if (dates != null) 'from': format.format(dates.start),
+      if (dates != null) 'to': format.format(dates.end),
+    };
+  }
+
+  static String _rangeLabel(DateTimeRange range) {
+    final format = DateFormat.yMMMd();
+    return DateUtils.isSameDay(range.start, range.end)
+        ? format.format(range.start)
+        : '${format.format(range.start)} – ${format.format(range.end)}';
+  }
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
   );
 
-  Widget _dropdown(
-    String title,
-    String? current,
-    Map<String, String> options,
-    ValueChanged<String?> select,
-  ) => DropdownButtonFormField<String>(
-    decoration: InputDecoration(labelText: title),
-    initialValue: options.containsKey(current) ? current : null,
-    isExpanded: true,
-    items: [
-      const DropdownMenuItem(child: Text('Any')),
-      for (final option in options.entries)
-        DropdownMenuItem(value: option.key, child: Text(option.value)),
-    ],
-    onChanged: (value) => setState(() => select(value)),
-  );
+  Widget _chips<T>(Map<T, String> options, T current, ValueChanged<T> select) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options.entries)
+          ChoiceChip(
+            label: Text(option.value),
+            selected: option.key == current,
+            labelStyle: TextStyle(
+              color: option.key == current
+                  ? scheme.onPrimary
+                  : scheme.onSurface,
+            ),
+            onSelected: (_) => setState(() => select(option.key)),
+          ),
+      ],
+    );
+  }
 
-  Future<void> _pickDate({required bool start}) async {
-    final choice = await showDatePicker(
+  Future<void> _pickDates() async {
+    final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      initialDate: start
-          ? _from ?? DateTime.now()
-          : _to ?? _from ?? DateTime.now(),
+      initialDateRange: _dates,
+      helpText: 'Booking dates',
+      saveText: 'Done',
     );
-    if (choice == null || !mounted) return;
-    setState(() {
-      if (start) {
-        _from = choice;
-        if (_to?.isBefore(choice) ?? false) _to = choice;
-      } else {
-        _to = choice;
-        if (_from?.isAfter(choice) ?? false) _from = choice;
-      }
-    });
+    if (range != null && mounted) setState(() => _dates = range);
   }
 }
 

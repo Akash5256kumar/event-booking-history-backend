@@ -378,6 +378,30 @@ class PlatformFeaturesTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_gmail_oauth_without_the_read_permission_says_so(): void
+    {
+        config([
+            'services.google.client_id' => 'test-google-client',
+            'services.google.client_secret' => 'test-google-secret',
+            'services.google.redirect' => 'https://booking.example.test/api/v1/oauth/google/callback',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            // The person unticked "Read your email" on Google's consent screen.
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'test-access', 'refresh_token' => 'test-refresh', 'expires_in' => 3600,
+                'scope' => 'openid https://www.googleapis.com/auth/userinfo.email',
+            ]),
+        ]);
+        $user = User::factory()->create();
+        $state = $this->withToken($user->createToken('Owner')->plainTextToken)
+            ->postJson('/api/v1/connected-accounts/gmail/connect')->json('data.state');
+
+        $this->get("/api/v1/oauth/google/callback?code=test-code&state={$state}")
+            ->assertRedirectContains('status=error')->assertRedirectContains('error=scope_missing');
+        $this->assertDatabaseCount('connected_accounts', 0);
+    }
+
     public function test_mailbox_history_lists_all_pages_using_provider_date_filters(): void
     {
         $user = User::factory()->create();

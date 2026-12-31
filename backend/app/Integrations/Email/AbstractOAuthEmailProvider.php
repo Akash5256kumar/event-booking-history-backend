@@ -111,12 +111,21 @@ abstract class AbstractOAuthEmailProvider implements EmailProviderInterface
     }
 
     /**
+     * Providers with optional consent checkboxes (Google) override this to reject tokens that
+     * lack mailbox read access, so the person hears "tick Gmail access" instead of a vague failure.
+     *
+     * @param  array<string, mixed>  $tokens
+     */
+    protected function assertMailboxAccessGranted(array $tokens): void {}
+
+    /**
      * Store the mailbox for exchanged tokens: identity, credentials, the initial cursor and push subscription.
      *
      * @param  array{access_token: string, refresh_token?: string|null, expires_in?: int|null, scope?: string|null, token_type?: string|null, id_token?: string|null}  $tokens
      */
     protected function completeConnection(int $userId, array $tokens, ?int $reconnectAccountId = null): ConnectedAccount
     {
+        $this->assertMailboxAccessGranted($tokens);
         $establishedAt = CarbonImmutable::now();
         $identity = $this->fetchIdentity($tokens['access_token'], $tokens);
 

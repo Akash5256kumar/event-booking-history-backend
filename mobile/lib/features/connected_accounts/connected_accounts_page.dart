@@ -19,8 +19,28 @@ import 'connected_accounts_bloc.dart';
 import 'mailbox_sync_card.dart';
 
 class ConnectedAccountsPage extends StatelessWidget {
-  const ConnectedAccountsPage({super.key, this.callback});
+  const ConnectedAccountsPage({super.key, this.callback, this.callbackError});
   final String? callback;
+
+  /// Why connecting failed, as the server's OAuth redirect reports it.
+  final String? callbackError;
+
+  /// What went wrong and what to do, for each reason the server reports.
+  static String connectError(String? reason) => switch (reason) {
+    'conflict' =>
+      'This email is already connected to another Tracely account. Disconnect it there first, or use a different email.',
+    'scope_missing' =>
+      'Email access was not allowed. Try again and tick the box that lets Tracely read your email.',
+    'authorization_denied' =>
+      'Access was cancelled. Try again and allow access to connect this email.',
+    'invalid_state' =>
+      'The sign-in took too long or was opened twice. Please try again.',
+    'account_mismatch' =>
+      'A different email was chosen than the one being reconnected. Pick the same email.',
+    'invalid_data_center' =>
+      'This Zoho region is not supported yet. Please contact support.',
+    _ => 'The email account could not be connected. Try again.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +98,7 @@ class ConnectedAccountsPage extends StatelessWidget {
                     HubNotice(
                       callback == 'success'
                           ? 'Email account connected.'
-                          : 'The email account could not be connected. Try again.',
+                          : connectError(callbackError),
                       error: callback != 'success',
                     ),
                     const SizedBox(height: 14),

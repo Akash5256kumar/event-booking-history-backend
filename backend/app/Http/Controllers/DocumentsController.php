@@ -7,8 +7,10 @@ use App\Enums\DocumentType;
 use App\Http\Resources\DocumentResource;
 use App\Jobs\Processing\ProcessSourceRecord;
 use App\Models\BookingDocument;
+use App\Models\User;
 use App\Support\ApiException;
 use App\Support\ApiResponse;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +38,8 @@ class DocumentsController extends Controller
         $user = $request->user();
         $booking = isset($data['booking_id']) ? $user->bookings()->findOrFail($data['booking_id']) : null;
         $file = $request->file('file');
+        $sha256 = hash_file('sha256', $file->getRealPath());
+        $this->rejectDuplicate($user->documents()->where('sha256', $sha256), $booking?->id);
         $disk = config('booking.documents.disk');
         $path = $file->store('users/'.$user->id, ['disk' => $disk, 'visibility' => 'private']);
         if ($path === false) {
@@ -43,11 +47,11 @@ class DocumentsController extends Controller
         }
 
         try {
-            [$document, $sourceId] = DB::transaction(function () use ($user, $file, $data, $booking, $disk, $path, $extract): array {
+            [$document, $sourceId] = DB::transaction(function () use ($user, $file, $data, $booking, $disk, $path, $extract, $sha256): array {
                 $document = $user->documents()->create([
                     'booking_id' => $booking?->id, 'disk' => $disk, 'path' => $path,
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 255), 'mime_type' => $file->getMimeType(),
-                    'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()),
+                    'size_bytes' => $file->getSize(), 'sha256' => $sha256,
                     'document_type' => $data['document_type'] ?? DocumentType::Other,
                     'processing_status' => $extract ? DocumentStatus::Uploaded : DocumentStatus::Processed,
                 ]);
@@ -70,6 +74,24 @@ class DocumentsController extends Controller
         }
 
         return ApiResponse::created(new DocumentResource($document->refresh()));
+    }
+
+    /**
+     * Refuses a file the user already uploaded: anywhere when it is being read for
+     * bookings, or on the same booking when it is only attached there.
+     *
+     * @param  HasMany<BookingDocument, User>  $sameFile
+     */
+    private function rejectDuplicate(HasMany $sameFile, ?int $bookingId): void
+    {
+        if ($bookingId !== null) {
+            $sameFile->where('booking_id', $bookingId);
+        }
+        if ($sameFile->exists()) {
+            throw new ApiException('DUPLICATE_DOCUMENT', $bookingId === null
+                ? 'You have already uploaded this file.'
+                : 'This file is already attached to this booking.', 409);
+        }
     }
 
     public function index(Request $request): JsonResponse

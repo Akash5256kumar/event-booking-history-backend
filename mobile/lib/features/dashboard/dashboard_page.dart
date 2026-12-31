@@ -21,7 +21,7 @@ class DashboardBloc extends RemoteBloc {
   Future<Json> fetch(Json query) async {
     final result = await Future.wait([
       api.object(endpoint),
-      api.list('/events/upcoming', query: {'country': 'IN', 'per_page': 3}),
+      _upcomingEvents(),
       api.list('/connected-accounts'),
     ]);
     return {
@@ -31,6 +31,26 @@ class DashboardBloc extends RemoteBloc {
         'accounts': result[2],
       },
     };
+  }
+
+  /// A few upcoming events in the saved event city, or across India when no
+  /// city is saved or it has none.
+  Future<List<Json>> _upcomingEvents() async {
+    const query = {'country': 'IN', 'per_page': 3};
+    String? city;
+    try {
+      city = (await api.object('/preferences'))['event_city'] as String?;
+    } on ApiFailure {
+      city = null;
+    }
+    if (city != null && city.trim().isNotEmpty) {
+      final local = await api.list(
+        '/events/upcoming',
+        query: {...query, 'city': city.trim()},
+      );
+      if (local.isNotEmpty) return local;
+    }
+    return api.list('/events/upcoming', query: query);
   }
 }
 

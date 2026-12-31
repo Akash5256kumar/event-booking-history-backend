@@ -1,7 +1,7 @@
 name: booking_hub
 description: "Booking Hub — universal booking aggregator & event intelligence (MVP 1.0)."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.12.2
@@ -25,6 +25,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.5.1
   freezed_annotation: ^3.1.0
+  geolocator: ^14.0.1
   get_it: ^9.3.0
   go_router: ^18.2.0
   google_sign_in: ^7.2.0

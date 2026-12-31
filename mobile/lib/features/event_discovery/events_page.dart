@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import '../../shared/hub_widgets.dart';
 import '../../shared/motion.dart';
 import '../../shared/remote_view.dart';
 import '../bookings/booking_details_page.dart';
+import 'city_search_field.dart';
+import 'nearby_location.dart';
 
 class EventDiscoveryBloc extends RemoteBloc {
   EventDiscoveryBloc(BookingApi api, String section)
@@ -36,6 +40,93 @@ class _EventsPageState extends State<EventsPage> {
   String _country = 'IN';
   String? _category;
 
+  /// State the city list and events are narrowed to (India only).
+  String? _state;
+  List<String> _states = const [];
+
+  /// Last answer to "where am I?" for the Nearby tab; null until asked.
+  NearbyLocation? _location;
+  bool _locating = false;
+  int _radiusKm = 25;
+
+  static const _radii = [10, 25, 50];
+
+  /// Bumped once the saved event city is known, so the list reloads for it.
+  int _savedCityLoaded = 0;
+
+  bool get _nearby => _section == 'nearby';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_useSavedCity());
+    unawaited(_loadStates());
+  }
+
+  Future<void> _loadStates() async {
+    if (_country.isEmpty) {
+      setState(() => _states = const []);
+      return;
+    }
+    try {
+      final rows = await context.read<BookingApi>().list(
+        '/events/states',
+        query: {'country': _country},
+      );
+      if (!mounted) return;
+      setState(
+        () => _states = [for (final row in rows) row['state'] as String],
+      );
+    } on ApiFailure {
+      // The state box simply stays hidden.
+    }
+  }
+
+  /// Opens the Nearby tab, asking for the location the first time (or again
+  /// after it failed).
+  Future<void> _openNearby() async {
+    setState(() => _section = 'nearby');
+    if (_location is! Located) await _locate();
+  }
+
+  Future<void> _locate() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final location = await nearbyLocator.current();
+    if (!mounted) return;
+    setState(() {
+      _location = location;
+      _locating = false;
+    });
+  }
+
+  /// Picking a city, state or country means "show me that place", so the
+  /// Nearby tab gives way to the usual list.
+  void _placeChanged(VoidCallback load) {
+    if (_nearby) {
+      setState(() => _section = 'trending');
+    } else {
+      load();
+    }
+  }
+
+  /// Starts the list in the city chosen in Preferences (or onboarding).
+  Future<void> _useSavedCity() async {
+    try {
+      final preferences = await context.read<BookingApi>().object(
+        '/preferences',
+      );
+      final city = (preferences['event_city'] as String? ?? '').trim();
+      if (!mounted || city.isEmpty || _city.text.trim().isNotEmpty) return;
+      setState(() {
+        _city.text = city;
+        _savedCityLoaded++;
+      });
+    } on ApiFailure {
+      // Without it the list simply starts with all cities.
+    }
+  }
+
   @override
   void dispose() {
     _city.dispose();
@@ -47,9 +138,20 @@ class _EventsPageState extends State<EventsPage> {
   Widget build(BuildContext context) {
     final api = context.read<BookingApi>();
     return BlocProvider(
-      key: ValueKey(_section),
-      create: (_) =>
-          EventDiscoveryBloc(api, _section)..add(LoadRemote(query: _filters())),
+      key: ValueKey((
+        _section,
+        _savedCityLoaded,
+        _nearby ? _location : null,
+        _nearby ? _radiusKm : null,
+      )),
+      create: (_) {
+        final bloc = EventDiscoveryBloc(api, _section);
+        // Nearby waits for the location before asking the server.
+        if (!_nearby || _location is Located) {
+          bloc.add(LoadRemote(query: _filters()));
+        }
+        return bloc;
+      },
       child: BlocBuilder<EventDiscoveryBloc, RemoteState>(
         builder: (context, state) {
           final bloc = context.read<EventDiscoveryBloc>();
@@ -81,18 +183,6 @@ class _EventsPageState extends State<EventsPage> {
                             Row(
                               children: [
                                 Expanded(
-                                  flex: 3,
-                                  child: TextField(
-                                    controller: _city,
-                                    onSubmitted: (_) => load(),
-                                    textInputAction: TextInputAction.search,
-                                    decoration: const InputDecoration(
-                                      hintText: 'City',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
                                   flex: 2,
                                   child: DropdownButtonFormField<String>(
                                     isExpanded: true,
@@ -113,12 +203,60 @@ class _EventsPageState extends State<EventsPage> {
                                       ),
                                     ],
                                     onChanged: (value) {
-                                      setState(() => _country = value!);
-                                      load();
+                                      setState(() {
+                                        _country = value!;
+                                        _state = null;
+                                        _states = const [];
+                                      });
+                                      unawaited(_loadStates());
+                                      _placeChanged(load);
                                     },
                                   ),
                                 ),
+                                if (_states.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    flex: 3,
+                                    child: DropdownButtonFormField<String?>(
+                                      key: ValueKey(('state', _country)),
+                                      isExpanded: true,
+                                      initialValue: _states.contains(_state)
+                                          ? _state
+                                          : null,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                      borderRadius: BorderRadius.circular(14),
+                                      decoration: const InputDecoration(),
+                                      items: [
+                                        const DropdownMenuItem<String?>(
+                                          child: Text('All states'),
+                                        ),
+                                        for (final state in _states)
+                                          DropdownMenuItem(
+                                            value: state,
+                                            child: Text(state),
+                                          ),
+                                      ],
+                                      onChanged: (value) {
+                                        // A city from another state would
+                                        // match nothing.
+                                        _city.clear();
+                                        setState(() => _state = value);
+                                        _placeChanged(load);
+                                      },
+                                    ),
+                                  ),
+                                ],
                               ],
+                            ),
+                            const SizedBox(height: 8),
+                            CitySearchField(
+                              api: api,
+                              controller: _city,
+                              country: _country,
+                              state: _state,
+                              onSelected: () => _placeChanged(load),
                             ),
                             const SizedBox(height: 8),
                             TextField(
@@ -260,6 +398,7 @@ class _EventsPageState extends State<EventsPage> {
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
                           children: [
                             for (final section in const [
+                              ('nearby', 'Nearby', Icons.near_me_rounded),
                               (
                                 'trending',
                                 'Trending',
@@ -288,8 +427,11 @@ class _EventsPageState extends State<EventsPage> {
                                   label: section.$2,
                                   icon: section.$3,
                                   selected: _section == section.$1,
-                                  onTap: () =>
-                                      setState(() => _section = section.$1),
+                                  onTap: section.$1 == 'nearby'
+                                      ? () => unawaited(_openNearby())
+                                      : () => setState(
+                                          () => _section = section.$1,
+                                        ),
                                 ),
                               ),
                           ],
@@ -298,7 +440,16 @@ class _EventsPageState extends State<EventsPage> {
                     ),
                   ),
                 ),
-                if (state.data == null)
+                if (_nearby && _location is! Located)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _NearbyStatus(
+                      location: _locating ? null : _location,
+                      onRetry: () => unawaited(_locate()),
+                      onChooseCity: () => setState(() => _section = 'trending'),
+                    ),
+                  )
+                else if (state.data == null)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: RemoteView(
@@ -312,7 +463,47 @@ class _EventsPageState extends State<EventsPage> {
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                     sliver: SliverList.list(
                       children: [
-                        if (state.rows.isEmpty)
+                        if (_nearby) ...[
+                          Text(
+                            'Events within $_radiusKm km of you',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final km in _radii)
+                                ChoiceChip(
+                                  label: Text('$km km'),
+                                  selected: _radiusKm == km,
+                                  labelStyle: TextStyle(
+                                    color: _radiusKm == km
+                                        ? theme.colorScheme.onPrimary
+                                        : theme.colorScheme.onSurface,
+                                  ),
+                                  onSelected: (_) =>
+                                      setState(() => _radiusKm = km),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (state.rows.isEmpty && _nearby)
+                          Reveal(
+                            child: HubEmptyState(
+                              icon: 'navigation/events',
+                              title: 'No events nearby yet',
+                              message: _radiusKm < _radii.last
+                                  ? 'Try a wider distance, or pick a city.'
+                                  : 'Pick a city to see events there.',
+                              actionLabel: _radiusKm < _radii.last
+                                  ? 'Show ${_radii.last} km'
+                                  : null,
+                              onAction: () =>
+                                  setState(() => _radiusKm = _radii.last),
+                            ),
+                          )
+                        else if (state.rows.isEmpty)
                           Reveal(
                             child: _NoEvents(
                               onReset:
@@ -353,11 +544,97 @@ class _EventsPageState extends State<EventsPage> {
   }
 
   Json _filters() => {
-    if (_country.isNotEmpty) 'country': _country,
+    if (_location case final Located here when _nearby) ...{
+      'lat': here.latitude,
+      'lng': here.longitude,
+      'radius_km': _radiusKm,
+    } else ...{
+      if (_country.isNotEmpty) 'country': _country,
+      if (_state != null) 'state': _state,
+      if (_city.text.trim().isNotEmpty) 'city': _city.text.trim(),
+    },
     if (_category != null) 'category': _category,
-    if (_city.text.trim().isNotEmpty) 'city': _city.text.trim(),
     if (_query.text.trim().isNotEmpty) 'q': _query.text.trim(),
   };
+}
+
+/// What the Nearby tab shows until it knows where the user is: a spinner
+/// while locating, then why it could not and how to fix it.
+class _NearbyStatus extends StatelessWidget {
+  const _NearbyStatus({
+    required this.location,
+    required this.onRetry,
+    required this.onChooseCity,
+  });
+
+  /// Null while locating.
+  final NearbyLocation? location;
+  final VoidCallback onRetry;
+  final VoidCallback onChooseCity;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = this.location;
+    if (location == null || location is Located) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 14),
+            Text('Finding events near you…'),
+          ],
+        ),
+      );
+    }
+    final (title, message, fixLabel, fix) = switch (location) {
+      LocationDenied(forever: true) => (
+        'Location is off for Tracely',
+        'Allow location in the app settings to see events near you.',
+        'Open settings',
+        () => unawaited(nearbyLocator.openAppSettings()),
+      ),
+      LocationDenied() => (
+        'Allow location to see nearby events',
+        'Tracely uses your approximate location only to find events around you. It is not saved.',
+        'Allow location',
+        onRetry,
+      ),
+      LocationOff() => (
+        'Turn on location',
+        'Your phone\'s location is switched off.',
+        'Open location settings',
+        () => unawaited(nearbyLocator.openLocationSettings()),
+      ),
+      _ => (
+        'Could not find your location',
+        'Check your connection and try again, or pick a city.',
+        'Try again',
+        onRetry,
+      ),
+    };
+    return Padding(
+      // Clear of the floating bottom bar.
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          HubEmptyState(
+            icon: 'navigation/events',
+            title: title,
+            message: message,
+            actionLabel: fixLabel,
+            onAction: fix,
+          ),
+          TextButton(
+            onPressed: onChooseCity,
+            child: const Text('Choose a city instead'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _eventIcon(Object? category) => switch (category) {
@@ -571,6 +848,11 @@ class _NoEvents extends StatelessWidget {
   );
 }
 
+/// "800 m away" / "3.2 km away" for a distance in kilometres.
+String _distance(num km) => km < 1
+    ? '${(km * 1000).round().clamp(100, 999)} m away'
+    : '${km < 10 ? km.toStringAsFixed(1) : km.round()} km away';
+
 /// Event card with cover image, date badge, category, time and place. Used on
 /// the Events tab and on Home.
 class EventCard extends StatelessWidget {
@@ -586,9 +868,10 @@ class EventCard extends StatelessWidget {
       event['start_datetime']?.toString() ?? '',
     )?.toLocal();
     final place = [
+      if (event['distance_km'] case final num km) _distance(km),
       if (event['venue'] case final String venue) venue,
       if (event['city'] case final String city) city,
-    ].join(', ');
+    ].join(' · ');
     final muted = scheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -974,7 +1257,7 @@ class EventDetailsPage extends StatelessWidget {
                       children: [
                         Text('About Event', style: theme.textTheme.titleMedium),
                         const SizedBox(height: 6),
-                        Text(description),
+                        LinkedText(description),
                       ],
                     ),
                   ),

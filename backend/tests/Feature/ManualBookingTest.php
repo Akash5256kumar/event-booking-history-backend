@@ -157,6 +157,33 @@ class ManualBookingTest extends TestCase
         ], ['Accept' => 'application/json'])->assertUnprocessable();
     }
 
+    public function test_the_same_file_cannot_be_uploaded_twice(): void
+    {
+        Storage::fake('local_private');
+        config(['booking.documents.disk' => 'local_private']);
+        Queue::fake();
+        $user = User::factory()->create();
+        $booking = $this->detectedBooking($user);
+        $token = $user->createToken('Owner')->plainTextToken;
+        $ticket = fn (string $content = 'PNR ABC123') => UploadedFile::fake()->createWithContent('IMG-20261228-WA0001.jpg', $content);
+
+        $this->withToken($token)->post('/api/v1/documents/upload', ['file' => $ticket()], ['Accept' => 'application/json'])->assertCreated();
+        $this->withToken($token)->post('/api/v1/documents/upload', ['file' => $ticket()], ['Accept' => 'application/json'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'DUPLICATE_DOCUMENT');
+        // A different file with the same name is fine.
+        $this->withToken($token)->post('/api/v1/documents/upload', ['file' => $ticket('PNR XYZ789')], ['Accept' => 'application/json'])->assertCreated();
+
+        // Attaching to a booking only checks that booking.
+        $attach = fn () => $this->withToken($token)->post('/api/v1/documents/upload', [
+            'file' => $ticket(), 'booking_id' => $booking->id, 'extract' => '0',
+        ], ['Accept' => 'application/json']);
+        $attach()->assertCreated();
+        $attach()->assertStatus(409)->assertJsonPath('message', 'This file is already attached to this booking.');
+
+        $this->assertSame(3, $user->documents()->count());
+        Queue::assertPushed(ProcessSourceRecord::class, 2);
+    }
+
     private function detectedBooking(User $user): Booking
     {
         $booking = app(ManualBookingService::class)->create($user, [

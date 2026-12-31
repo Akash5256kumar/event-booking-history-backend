@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 final class NormalizedMessage
 {
     /**
-     * @param  list<array{id: string, filename: string, mime_type: string, size: int}>  $attachments  metadata only
+     * @param  list<array{id: string, filename: string, mime_type: string, size: int, data?: string}>  $attachments  metadata (plus the bytes of small inline parts)
      */
     public function __construct(
         public readonly string $provider,

@@ -11,5 +11,7 @@ Route::prefix('events')->middleware(['auth:sanctum', 'throttle:api'])->group(fun
     }
     Route::get('categories', [Events::class, 'categories']);
     Route::get('cities', [Events::class, 'cities']);
+    Route::get('states', [Events::class, 'states']);
+    Route::get('nearby', [Events::class, 'nearby']);
     Route::get('{id}', [Events::class, 'show'])->whereNumber('id');
 });

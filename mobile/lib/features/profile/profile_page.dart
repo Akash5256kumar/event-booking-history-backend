@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../event_discovery/city_search_field.dart';
 import '../../core/network/booking_api.dart';
 import '../../core/constants/app_info.dart';
 import '../../core/theme/app_spacing.dart';
@@ -402,15 +403,18 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () async {
-                  final data = await showDialog<Json>(
+                  final city = await showDialog<String>(
                     context: context,
-                    builder: (_) => _InputDialog(
-                      title: 'Event city',
-                      fields: const {'event_city': 'City'},
-                      initial: settings,
+                    builder: (_) => _EventCityDialog(
+                      api: context.read<BookingApi>(),
+                      initial: settings['event_city'] as String? ?? '',
                     ),
                   );
-                  if (data != null && context.mounted) await save(data);
+                  if (city == null || !context.mounted) return;
+                  await save({
+                    'event_city': city.isEmpty ? null : city,
+                    'event_country': 'IN',
+                  });
                 },
               ),
               ListTile(
@@ -676,9 +680,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             child: ExpansionTile(
                               shape: const Border(),
                               collapsedShape: const Border(),
+                              // Room above the field for its floating label.
                               childrenPadding: const EdgeInsets.fromLTRB(
                                 14,
-                                0,
+                                10,
                                 14,
                                 14,
                               ),
@@ -692,12 +697,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                 style: theme.textTheme.bodySmall,
                               ),
                               children: [
-                                TextField(
+                                // Suggests cities that have events, so the
+                                // saved name matches them ("Gurugram").
+                                CitySearchField(
+                                  api: context.read<BookingApi>(),
                                   controller: _city,
-                                  decoration: const InputDecoration(
-                                    labelText: 'City',
-                                    prefixIcon: Icon(Icons.place_outlined),
-                                  ),
+                                  country: 'IN',
+                                  labelText: 'City',
+                                  onSelected: () {},
                                 ),
                                 const SizedBox(height: 12),
                                 Wrap(
@@ -1147,6 +1154,58 @@ class _ConnectEmailCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Picks the city whose events Tracely shows first, with the same city
+/// suggestions as the Events page. Pops the city, '' for all cities, or null
+/// when cancelled.
+class _EventCityDialog extends StatefulWidget {
+  const _EventCityDialog({required this.api, required this.initial});
+  final BookingApi api;
+  final String initial;
+
+  @override
+  State<_EventCityDialog> createState() => _EventCityDialogState();
+}
+
+class _EventCityDialogState extends State<_EventCityDialog> {
+  late final _city = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _city.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Event city'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Events and reminders will show this city first.'),
+        const SizedBox(height: 14),
+        CitySearchField(
+          api: widget.api,
+          controller: _city,
+          country: 'IN',
+          labelText: 'City',
+          onSelected: () {},
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, ''),
+        child: const Text('All cities'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _city.text.trim()),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 class _InputDialog extends StatefulWidget {

@@ -16,6 +16,8 @@ class EventResource extends JsonResource
         return [
             ...$this->resource->only(['id', 'title', 'description', 'organizer', 'timezone', 'venue', 'address', 'city', 'state', 'country', 'latitude', 'longitude', 'image_url', 'ticket_price', 'ticket_price_max', 'currency', 'registration_url']),
             'category' => $this->category?->only(['slug', 'name']),
+            // Only on /events/nearby: how far the event is from the user's location.
+            ...($this->resource->getAttribute('distance_km') !== null ? ['distance_km' => (float) $this->resource->getAttribute('distance_km')] : []),
             'start_datetime' => $this->start_datetime->toIso8601String(),
             'end_datetime' => $this->end_datetime?->toIso8601String(),
             'event_status' => $this->event_status->value,

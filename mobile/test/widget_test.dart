@@ -1,8 +1,13 @@
 import 'package:booking_hub/core/network/booking_api.dart';
 import 'package:booking_hub/core/storage/preferences_store.dart';
 import 'package:booking_hub/core/theme/app_theme.dart';
+import 'package:booking_hub/features/bookings/booking_details_page.dart';
+import 'package:booking_hub/features/calendar/calendar_page.dart';
 import 'package:booking_hub/features/calendar/calendars_page.dart';
+import 'package:booking_hub/features/connected_accounts/connected_accounts_page.dart';
 import 'package:booking_hub/features/connected_accounts/mailbox_sync_card.dart';
+import 'package:booking_hub/features/event_discovery/city_search_field.dart';
+import 'package:booking_hub/features/event_discovery/nearby_location.dart';
 import 'package:booking_hub/main.dart';
 import 'package:booking_hub/shared/history_import_watcher.dart';
 import 'package:booking_hub/shared/hub_widgets.dart';
@@ -75,6 +80,8 @@ class _BookingsApi extends BookingApi {
         {'id': 2, 'name': 'Work calendar', 'status': 'active'},
       ],
     },
+    '/preferences' => {'data': <String, dynamic>{}},
+    '/events/states' => {'data': []},
     '/events/upcoming' ||
     '/events/trending' ||
     '/calendar' ||
@@ -119,6 +126,56 @@ class _TravelUpdateApi extends _BookingsApi {
     '/bookings/42' => {'data': updated},
     _ => await super.request(path, method: method, data: data, query: query),
   };
+}
+
+class _CalendarAndCitiesApi extends _BookingsApi {
+  final cityQueries = <Json?>[];
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async {
+    if (path == '/events/cities') {
+      cityQueries.add(query);
+      return {
+        'data': [
+          {'city': 'Delhi', 'country': 'IN', 'events_count': 42},
+          {'city': 'Dehradun', 'country': 'IN', 'events_count': 5},
+        ],
+      };
+    }
+    if (path == '/calendar') {
+      final month = DateTime.parse('${query!['from']}');
+      String at(int day, int hour) => DateTime(
+        month.year,
+        month.month,
+        day,
+        hour,
+      ).toUtc().toIso8601String();
+      return {
+        'data': [
+          {
+            'kind': 'booking',
+            'id': 42,
+            'title': 'Taj Hotel Goa',
+            'start': at(9, 14),
+            'end': at(11, 11),
+          },
+          {
+            'kind': 'event',
+            'id': 7,
+            'title': 'Coldplay Live',
+            'start': at(9, 19),
+            'end': null,
+          },
+        ],
+      };
+    }
+    return super.request(path, method: method, data: data, query: query);
+  }
 }
 
 class _ManualBookingApi extends _BookingsApi {
@@ -197,6 +254,125 @@ class _QueryRecordingApi extends _BookingsApi {
   }
 }
 
+class _NoBookingsApi extends _BookingsApi {
+  _NoBookingsApi({required this.mailboxes});
+
+  final List<Json> mailboxes;
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async => switch (path) {
+    '/bookings' => {
+      'data': const [],
+      'meta': {'last_page': 1},
+    },
+    '/connected-accounts' => {'data': mailboxes},
+    _ => super.request(path, method: method, data: data, query: query),
+  };
+}
+
+class _FilterApi extends _QueryRecordingApi {
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) async => path == '/bookings/providers'
+      ? {
+          'data': ['IndiGo', 'Sandbox Airlines'],
+        }
+      : super.request(path, method: method, data: data, query: query);
+}
+
+class _SavedCityApi extends _BookingsApi {
+  final eventQueries = <String, List<Json>>{};
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) {
+    if (path.startsWith('/events/')) {
+      eventQueries.putIfAbsent(path, () => []).add({...?query});
+    }
+    if (path == '/preferences') {
+      return Future.value({
+        'data': {'event_city': 'Gurugram'},
+      });
+    }
+    if (path == '/events/cities') return Future.value({'data': []});
+    return super.request(path, method: method, data: data, query: query);
+  }
+}
+
+class _NearbyApi extends _BookingsApi {
+  final eventQueries = <(String, Json)>[];
+
+  static const nearEvent = {
+    'id': 7,
+    'title': 'Cyber Hub gig',
+    'venue': 'Cyber Hub',
+    'city': 'Gurugram',
+    'distance_km': 3.24,
+    'start_datetime': '2027-01-05T14:30:00Z',
+    'event_status': 'scheduled',
+  };
+
+  @override
+  Future<Json> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+    Json? query,
+  }) {
+    if (path.startsWith('/events/') && path != '/events/states') {
+      eventQueries.add((path, {...?query}));
+    }
+    return switch (path) {
+      '/events/states' => Future.value({
+        'data': [
+          {'state': 'Haryana', 'country': 'IN', 'events_count': 3},
+        ],
+      }),
+      '/events/nearby' => Future.value({
+        'data': [nearEvent],
+        'meta': {'last_page': 1},
+      }),
+      '/events/trending' => Future.value({
+        'data': const [],
+        'meta': {'last_page': 1},
+      }),
+      _ => super.request(path, method: method, data: data, query: query),
+    };
+  }
+}
+
+class _FakeLocator implements NearbyLocator {
+  _FakeLocator(this.answer);
+  NearbyLocation answer;
+  int asked = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<NearbyLocation> current() async {
+    asked++;
+    return answer;
+  }
+
+  @override
+  Future<void> openAppSettings() async => settingsOpened++;
+
+  @override
+  Future<void> openLocationSettings() async => settingsOpened++;
+}
+
 class _OnboardingApi extends _BookingsApi {
   @override
   Future<Json?> restore() async => {
@@ -206,6 +382,21 @@ class _OnboardingApi extends _BookingsApi {
 }
 
 void main() {
+  test('a failed mailbox connection says why', () {
+    expect(
+      ConnectedAccountsPage.connectError('conflict'),
+      contains('already connected to another Tracely account'),
+    );
+    expect(
+      ConnectedAccountsPage.connectError('scope_missing'),
+      contains('tick the box'),
+    );
+    expect(
+      ConnectedAccountsPage.connectError(null),
+      'The email account could not be connected. Try again.',
+    );
+  });
+
   test('a new mailbox counts as syncing only until its first sync', () {
     final now = DateTime.utc(2026, 12, 30, 10);
     Json mailbox(Map<String, Object?> extra) => {
@@ -375,6 +566,64 @@ void main() {
     expect(find.text('Your departure gate has changed.'), findsOneWidget);
     expect(find.text('B7'), findsOneWidget);
     expect(find.text('Live status'), findsOneWidget);
+  });
+
+  testWidgets('the month marks booked days with titled chips', (tester) async {
+    await tester.pumpWidget(
+      RepositoryProvider<BookingApi>.value(
+        value: _CalendarAndCitiesApi(),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: CalendarPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // A three-day hotel stay shows a chip on each of its days.
+    expect(find.text('Taj Hotel Goa'), findsAtLeastNWidgets(3));
+    expect(find.text('Coldplay Live'), findsAtLeastNWidgets(1));
+    expect(find.text('Bookings'), findsOneWidget);
+
+    // Day 10 has only the hotel: the agenda drops the concert, its chip stays.
+    await tester.tap(find.bySemanticsLabel(RegExp(r' 10, 1 scheduled')));
+    await tester.pumpAndSettle();
+    expect(find.text('Coldplay Live'), findsOneWidget);
+  });
+
+  testWidgets('one letter suggests cities and picking one loads it', (
+    tester,
+  ) async {
+    final api = _CalendarAndCitiesApi();
+    final city = TextEditingController();
+    var loads = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: CitySearchField(
+              api: api,
+              controller: city,
+              country: 'IN',
+              onSelected: () => loads++,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'd');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(api.cityQueries.single, {'q': 'd', 'country': 'IN'});
+    expect(find.text('42 events'), findsOneWidget);
+
+    await tester.tap(find.text('Dehradun'));
+    await tester.pumpAndSettle();
+    expect(city.text, 'Dehradun');
+    expect(loads, 1);
   });
 
   testWidgets('adds a booking by hand and edits it from its details', (
@@ -618,5 +867,217 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Finish setup'), findsOneWidget);
+  });
+
+  testWidgets('an empty list asks to connect email only without a mailbox', (
+    tester,
+  ) async {
+    Future<void> openAllBookings(BookingApi api) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(BookingHub(api: api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Bookings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+    }
+
+    await openAllBookings(_NoBookingsApi(mailboxes: const []));
+    expect(find.text('Connect email'), findsOneWidget);
+
+    await openAllBookings(
+      _NoBookingsApi(
+        mailboxes: [
+          {
+            'id': 1,
+            'provider': 'gmail',
+            'email': 'asha@example.test',
+            'status': 'active',
+            'connected_at': '2026-12-01T10:00:00Z',
+            'last_synced_at': '2026-12-31T07:48:00Z',
+          },
+        ],
+      ),
+    );
+    expect(find.text('Connect email'), findsNothing);
+    expect(
+      find.text(
+        'Bookings from your connected email will show up here as they arrive.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('booking filters use chips and show how many are on', (
+    tester,
+  ) async {
+    final api = _FilterApi();
+    await tester.pumpWidget(BookingHub(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Bookings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More booking filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filter bookings'), findsOneWidget);
+    // The timeline tabs already cover status, and "Any" is not an order.
+    expect(find.text('Status'), findsNothing);
+    expect(find.text('Any'), findsNothing);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Soonest first'))
+          .selected,
+      isTrue,
+    );
+    expect(find.text('Any provider'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Travel'));
+    await tester.ensureVisible(
+      find.widgetWithText(ChoiceChip, 'Recently added'),
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Recently added'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
+    await tester.pumpAndSettle();
+
+    expect(api.bookingQueries.last, {
+      'timeline': 'upcoming',
+      'category': 'travel',
+      'sort': 'created_desc',
+    });
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('More booking filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear all'));
+    await tester.pumpAndSettle();
+    expect(api.bookingQueries.last, {'timeline': 'upcoming'});
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+  });
+
+  testWidgets('home and events start from the saved event city', (
+    tester,
+  ) async {
+    final api = _SavedCityApi();
+    await tester.pumpWidget(BookingHub(api: api));
+    await tester.pumpAndSettle();
+    // Gurugram has no events in this fake, so Home falls back to India.
+    expect(api.eventQueries['/events/upcoming']!.map((q) => q['city']), [
+      'Gurugram',
+      null,
+    ]);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Events'));
+    await tester.pumpAndSettle();
+    expect(api.eventQueries['/events/trending']!.last['city'], 'Gurugram');
+    expect(find.widgetWithText(TextField, 'Gurugram'), findsOneWidget);
+  });
+
+  testWidgets('a link in booking details shows its site and opens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LinkedText(
+            'Pass: https://www.tickets.example/pass/8842?token=abc. Show at gate',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('tickets.example'), findsOneWidget);
+    expect(find.textContaining('token=abc'), findsNothing);
+    expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('tickets.example'),
+        matching: find.byType(InkWell),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      LinkedText.shownText('See https://a.example/x/y, then go'),
+      'See a.example, then go',
+    );
+  });
+
+  group('nearby events', () {
+    late NearbyLocator original;
+    setUp(() => original = nearbyLocator);
+    tearDown(() => nearbyLocator = original);
+
+    Future<_NearbyApi> openEvents(WidgetTester tester) async {
+      // A tall phone, so the list below the filters is on screen.
+      tester.view.physicalSize = const Size(1080, 3200);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final api = _NearbyApi();
+      await tester.pumpWidget(BookingHub(api: api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Events'));
+      await tester.pumpAndSettle();
+      return api;
+    }
+
+    testWidgets('Nearby asks for location and lists events around it', (
+      tester,
+    ) async {
+      final locator = _FakeLocator(Located(28.4951, 77.0889));
+      nearbyLocator = locator;
+      final api = await openEvents(tester);
+      expect(locator.asked, 0);
+
+      await tester.tap(find.text('Nearby'));
+      await tester.pumpAndSettle();
+      expect(locator.asked, 1);
+      // Sent rounded to about 1 km, never the exact position.
+      expect(api.eventQueries.last.$1, '/events/nearby');
+      expect(api.eventQueries.last.$2, {
+        'lat': 28.5,
+        'lng': 77.09,
+        'radius_km': 25,
+      });
+      expect(find.text('Events within 25 km of you'), findsOneWidget);
+      expect(find.textContaining('3.2 km away'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, '10 km'));
+      await tester.pumpAndSettle();
+      expect(api.eventQueries.last.$2['radius_km'], 10);
+      expect(locator.asked, 1);
+    });
+
+    testWidgets('a refused location explains how to fix it', (tester) async {
+      final locator = _FakeLocator(const LocationDenied(forever: true));
+      nearbyLocator = locator;
+      final api = await openEvents(tester);
+
+      await tester.tap(find.text('Nearby'));
+      await tester.pumpAndSettle();
+      expect(find.text('Location is off for Tracely'), findsOneWidget);
+      expect(api.eventQueries.where((q) => q.$1 == '/events/nearby'), isEmpty);
+      await tester.ensureVisible(find.text('Open settings'));
+      await tester.tap(find.text('Open settings'));
+      expect(locator.settingsOpened, 1);
+
+      await tester.ensureVisible(find.text('Choose a city instead'));
+      await tester.tap(find.text('Choose a city instead'));
+      await tester.pumpAndSettle();
+      expect(api.eventQueries.last.$1, '/events/trending');
+    });
+
+    testWidgets('picking a state narrows the events', (tester) async {
+      final api = await openEvents(tester);
+
+      await tester.tap(find.text('All states'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Haryana').last);
+      await tester.pumpAndSettle();
+      expect(api.eventQueries.last.$1, '/events/trending');
+      expect(api.eventQueries.last.$2, {'country': 'IN', 'state': 'Haryana'});
+    });
   });
 }

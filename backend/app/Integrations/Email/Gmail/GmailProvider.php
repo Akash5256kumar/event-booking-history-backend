@@ -51,13 +51,19 @@ class GmailProvider extends AbstractOAuthEmailProvider
      */
     public function connectWithServerAuthCode(User $user, string $code): ConnectedAccount
     {
-        $tokens = $this->exchangeCode($code, null, '');
-        $granted = preg_split('/\s+/', (string) ($tokens['scope'] ?? '')) ?: [];
+        return $this->completeConnection($user->id, $this->exchangeCode($code, null, ''));
+    }
+
+    /** Google lets people untick "Read your email"; without it the mailbox cannot be synced. */
+    protected function assertMailboxAccessGranted(array $tokens): void
+    {
+        if (! isset($tokens['scope'])) {
+            return; // Google always lists granted scopes; nothing to judge without them.
+        }
+        $granted = preg_split('/\s+/', (string) $tokens['scope']) ?: [];
         if (! in_array(self::READ_SCOPE, $granted, true)) {
             throw new OAuthCallbackException('scope_missing', 'Gmail read access was not granted.');
         }
-
-        return $this->completeConnection($user->id, $tokens);
     }
 
     protected function scopes(): array
@@ -184,11 +190,15 @@ class GmailProvider extends AbstractOAuthEmailProvider
         $message = (new GmailMessageParser)->parse($this->rawMessage($account, $messageId));
         $out = [];
         foreach ($message->attachments as $meta) {
-            if (! $this->isAttachmentWanted($meta['mime_type'], $meta['size']) || str_starts_with($meta['id'], 'part:')) {
+            if (! $this->isAttachmentWanted($meta['mime_type'], $meta['size'])) {
                 continue;
             }
-            $response = $this->ensureOk($this->api($account, 'GET', $this->url('/messages/'.rawurlencode($messageId).'/attachments/'.rawurlencode($meta['id']))), 'attachment_get');
-            $content = Base64Url::decode((string) $response->json('data'));
+            if (isset($meta['data'])) {
+                $content = Base64Url::decode($meta['data']);
+            } else {
+                $response = $this->ensureOk($this->api($account, 'GET', $this->url('/messages/'.rawurlencode($messageId).'/attachments/'.rawurlencode($meta['id']))), 'attachment_get');
+                $content = Base64Url::decode((string) $response->json('data'));
+            }
             if (strlen($content) > (int) config('integrations.attachments.max_bytes')) {
                 continue;
             }

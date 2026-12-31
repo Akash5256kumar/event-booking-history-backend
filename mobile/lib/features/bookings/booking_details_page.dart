@@ -213,7 +213,7 @@ class BookingDetailsPage extends StatelessWidget {
                       size: 40,
                     ),
                     title: Text('Notes', style: theme.textTheme.labelMedium),
-                    subtitle: SelectableText(
+                    subtitle: LinkedText(
                       notes,
                       style: theme.textTheme.bodyMedium,
                     ),
@@ -551,6 +551,85 @@ class _PassengerCard extends StatelessWidget {
 }
 
 /// Two-column grid of label/value facts.
+/// Text that may contain web addresses. Each address is shown short (its site
+/// name, e.g. "tickets.example.com") as a link that opens the page, instead
+/// of the long raw URL; the rest stays selectable text.
+class LinkedText extends StatelessWidget {
+  const LinkedText(this.text, {this.style, super.key});
+  final String text;
+  final TextStyle? style;
+
+  static final _url = RegExp(r'https?://[^\s<>"]+', caseSensitive: false);
+
+  /// Trailing punctuation that belongs to the sentence, not the address.
+  static final _trailing = RegExp(r'[.,;:!?)\]]+$');
+
+  /// [text] as it reads on screen, with each address shortened to its site.
+  static String shownText(String text) => text.replaceAllMapped(_url, (match) {
+    final (_, label, trailing) = _parts(match[0]!);
+    return '$label$trailing';
+  });
+
+  /// (address, short label, trailing punctuation) for one URL match.
+  static (String, String, String) _parts(String raw) {
+    final trailing = _trailing.firstMatch(raw)?[0] ?? '';
+    final url = raw.substring(0, raw.length - trailing.length);
+    final host = Uri.tryParse(url)?.host ?? '';
+    final label = host.isEmpty ? url : host.replaceFirst(RegExp(r'^www\.'), '');
+    return (url, label, trailing);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = _url.allMatches(text).toList();
+    if (matches.isEmpty) return SelectableText(text, style: style);
+    final link = (style ?? const TextStyle()).copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: Theme.of(context).colorScheme.primary,
+    );
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final match in matches) {
+      final (url, label, trailing) = _parts(match[0]!);
+      if (match.start > at) {
+        spans.add(TextSpan(text: text.substring(at, match.start)));
+      }
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: InkWell(
+            onTap: () => openWebLink(context, url),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: link,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Icon(
+                  Icons.open_in_new_rounded,
+                  size: (style?.fontSize ?? 14) * 0.95,
+                  color: link.color,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (trailing.isNotEmpty) spans.add(TextSpan(text: trailing));
+      at = match.end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+}
+
 class _FactsGrid extends StatelessWidget {
   const _FactsGrid(this.facts);
   final List<(String, String)> facts;
@@ -569,8 +648,11 @@ class _FactsGrid extends StatelessWidget {
               children: [
                 for (final (name, value) in facts)
                   SizedBox(
-                    // Long values (policies, addresses) take the full row.
-                    width: value.length > 28 ? constraints.maxWidth : half,
+                    // Long values (policies, addresses) take the full row;
+                    // links count by what is shown, not the full address.
+                    width: LinkedText.shownText(value).length > 28
+                        ? constraints.maxWidth
+                        : half,
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Column(
@@ -583,10 +665,7 @@ class _FactsGrid extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          SelectableText(
-                            value,
-                            style: theme.textTheme.titleSmall,
-                          ),
+                          LinkedText(value, style: theme.textTheme.titleSmall),
                         ],
                       ),
                     ),

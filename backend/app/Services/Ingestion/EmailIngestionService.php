@@ -26,6 +26,7 @@ class EmailIngestionService
     public function __construct(
         private readonly EmailProviderManager $providers,
         private readonly MessageEligibility $eligibility,
+        private readonly EmailQrImageCollector $qrImages,
     ) {}
 
     /** @return string outcome: duplicate | gone | ignored | queued */
@@ -52,6 +53,10 @@ class EmailIngestionService
 
         $reason = $this->eligibility->ignoreReason($account, $message, $history !== null);
         $attachments = $reason === null && $message->attachments !== [] ? $provider->fetchAttachments($account, $messageId) : [];
+        if ($reason === null) {
+            // Many event tickets show the QR inside the mail instead of attaching it.
+            $attachments = [...$attachments, ...$this->qrImages->collect($message->htmlBody)];
+        }
 
         try {
             $outcome = DB::transaction(function () use ($account, $message, $reason, $attachments, $syncLogId, $history) {

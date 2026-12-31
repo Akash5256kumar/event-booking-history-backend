@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Bookings;
 
+use App\Integrations\Email\Gmail\GmailMessageParser;
+use App\Integrations\Email\Support\Base64Url;
 use App\Models\ConnectedAccount;
 use App\Services\Extraction\BookingDataValidator;
 use App\Services\Extraction\ExtractionSchema;
+use App\Services\Ingestion\EmailQrImageCollector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -76,6 +79,82 @@ class EmailTicketDetailsTest extends TestCase
         } finally {
             File::deleteDirectory($inbox);
         }
+    }
+
+    public function test_a_qr_code_shown_inside_the_email_is_kept_with_the_booking(): void
+    {
+        $inbox = sys_get_temp_dir().'/ticket-qr-'.Str::uuid();
+        config([
+            'integrations.sandbox' => true,
+            'integrations.sandbox_inbox_path' => $inbox,
+            'services.google.client_id' => null,
+            'booking.ai.provider' => 'openai',
+            'booking.ai.openai.api_key' => 'fake-openai-key',
+            'booking.documents.disk' => 'local_private',
+        ]);
+        Storage::fake('local_private');
+        // Organiser hosts are public; the internal one must never be fetched.
+        $this->app->instance(EmailQrImageCollector::class, new EmailQrImageCollector(
+            fn (string $host): array => $host === 'intranet.example' ? ['10.0.0.5'] : ['93.184.216.34'],
+        ));
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+        $embedded = $png.'embedded';
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.openai.com/v1/responses' => Http::response($this->openAiAnswer(now()->addDays(6)->toIso8601String())),
+            'https://tickets.example/passes/8842.png' => Http::response($png, 200, ['Content-Type' => 'image/png']),
+        ]);
+
+        try {
+            $token = $this->postJson('/api/v1/auth/register', [
+                'name' => 'Asha Rao', 'email' => 'asha@example.test', 'password' => 'test-password',
+                'password_confirmation' => 'test-password', 'device_name' => 'Feature test',
+            ])->assertCreated()->json('data.token');
+            $this->withToken($token)->postJson('/api/v1/connected-accounts/gmail/connect')->assertOk();
+            $account = ConnectedAccount::query()->sole();
+
+            File::ensureDirectoryExists("{$inbox}/{$account->id}");
+            File::put("{$inbox}/{$account->id}/mixer.json", json_encode([
+                'from' => 'Events <tickets@events.example>',
+                'subject' => 'Your ticket: New Year Founders & Tech Mixer 2027',
+                'html' => '<p>Show this at the entry. Booking TKT-2027-0101-8842</p>'
+                    .'<img src="https://cdn.events.example/logo.png" alt="Events logo" width="120">'
+                    .'<img src="https://tickets.example/passes/8842.png" alt="Your entry QR code" width="220">'
+                    .'<img src="data:image/png;base64,'.base64_encode($embedded).'" class="ticket-qr">'
+                    .'<img src="https://intranet.example/qr.png" alt="QR">'
+                    .'<img src="https://tracker.example/open/qr.gif" width="1" height="1">',
+                'received_at' => now()->toISOString(),
+            ]));
+
+            $this->postJson("/api/v1/connected-accounts/{$account->id}/sync")->assertAccepted();
+
+            $booking = $this->getJson('/api/v1/bookings')->assertOk()->json('data.0');
+            $documents = $this->getJson("/api/v1/bookings/{$booking['id']}/documents")->assertOk()->json('data');
+            $this->assertEqualsCanonicalizing(['qr-code.png', 'qr-code-2.png'], array_column($documents, 'original_name'));
+            $this->assertSame(['ticket', 'ticket'], array_column($documents, 'document_type'));
+            Http::assertNotSent(fn ($request) => str_contains($request->url(), 'logo.png') || str_contains($request->url(), 'intranet') || str_contains($request->url(), 'tracker'));
+        } finally {
+            File::deleteDirectory($inbox);
+        }
+    }
+
+    public function test_gmail_keeps_an_inline_qr_image_but_not_the_inline_logo(): void
+    {
+        $b64 = fn (string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+        $html = '<img src="cid:logo@mail"><p>Entry pass</p><img src="cid:img002@mail" alt="Scan this QR at the gate">';
+        $message = (new GmailMessageParser)->parse([
+            'id' => 'm1',
+            'payload' => ['mimeType' => 'multipart/related', 'headers' => [['name' => 'Subject', 'value' => 'Your ticket']], 'parts' => [
+                ['partId' => '0', 'mimeType' => 'text/html', 'body' => ['data' => $b64($html)]],
+                ['partId' => '1', 'mimeType' => 'image/png', 'filename' => '', 'headers' => [['name' => 'Content-ID', 'value' => '<logo@mail>']], 'body' => ['attachmentId' => 'att-logo', 'size' => 900]],
+                ['partId' => '2', 'mimeType' => 'image/png', 'filename' => '', 'headers' => [['name' => 'Content-ID', 'value' => '<img002@mail>']], 'body' => ['data' => $b64('qr-bytes'), 'size' => 8]],
+            ]],
+        ]);
+
+        $this->assertCount(1, $message->attachments);
+        $this->assertSame('qr-code-img002.png', $message->attachments[0]['filename']);
+        $this->assertSame('part:2', $message->attachments[0]['id']);
+        $this->assertSame('qr-bytes', Base64Url::decode($message->attachments[0]['data']));
     }
 
     public function test_follow_up_details_update_by_label_without_dropping_others(): void

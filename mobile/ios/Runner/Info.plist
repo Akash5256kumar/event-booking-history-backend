@@ -10,6 +10,8 @@
 		<string>Take a photo of a ticket or receipt to attach it to a booking.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Choose a ticket or receipt photo to attach it to a booking.</string>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Tracely uses your approximate location to show events near you. It is not saved.</string>
 		<key>CFBundleDisplayName</key>
 		<string>Tracely</string>
 		<key>CFBundleExecutable</key>
